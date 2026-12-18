@@ -1,0 +1,225 @@
+-- ============================================================================
+-- Migration 004: Row Level Security (RLS) Policies
+-- Enforces HR Admin, Supervisor, and Employee access matrix from PLAN.md
+-- ============================================================================
+
+-- Helper functions evaluated in RLS policies
+CREATE OR REPLACE FUNCTION public.current_user_role()
+RETURNS TEXT
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT r.name
+  FROM public.users u
+  JOIN public.roles r ON r.id = u.role_id
+  WHERE u.id = auth.uid() AND u.is_active = TRUE;
+$$;
+
+CREATE OR REPLACE FUNCTION public.current_user_employee_id()
+RETURNS UUID
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT u.employee_id
+  FROM public.users u
+  WHERE u.id = auth.uid() AND u.is_active = TRUE;
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_hr_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT COALESCE(public.current_user_role() = 'hr_admin', FALSE);
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_supervisor_of(p_employee_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.employees e
+    WHERE e.id = p_employee_id
+      AND e.supervisor_id = public.current_user_employee_id()
+  );
+$$;
+
+-- Enable RLS on all 18 tables
+ALTER TABLE public.roles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.employment_statuses ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.departments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.positions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.employment_types ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.leave_types ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.holidays ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.id_counters ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.applicants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.employees ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.applicant_conversions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.employment_history ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.leave_balances ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.leave_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.leave_approvals ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.leave_transactions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
+
+-- ----------------------------------------------------------------------------
+-- Reference & Setup tables
+-- ----------------------------------------------------------------------------
+CREATE POLICY roles_read_authenticated ON public.roles
+  FOR SELECT TO authenticated USING (TRUE);
+
+CREATE POLICY employment_statuses_read_authenticated ON public.employment_statuses
+  FOR SELECT TO authenticated USING (TRUE);
+
+-- Departments, positions, employment_types: HR Admin manages; Supervisor views
+CREATE POLICY departments_select ON public.departments
+  FOR SELECT TO authenticated
+  USING (public.current_user_role() IN ('hr_admin', 'supervisor', 'employee'));
+
+CREATE POLICY departments_hr_manage ON public.departments
+  FOR ALL TO authenticated
+  USING (public.is_hr_admin()) WITH CHECK (public.is_hr_admin());
+
+CREATE POLICY positions_select ON public.positions
+  FOR SELECT TO authenticated
+  USING (public.current_user_role() IN ('hr_admin', 'supervisor', 'employee'));
+
+CREATE POLICY positions_hr_manage ON public.positions
+  FOR ALL TO authenticated
+  USING (public.is_hr_admin()) WITH CHECK (public.is_hr_admin());
+
+CREATE POLICY employment_types_select ON public.employment_types
+  FOR SELECT TO authenticated
+  USING (public.current_user_role() IN ('hr_admin', 'supervisor', 'employee'));
+
+CREATE POLICY employment_types_hr_manage ON public.employment_types
+  FOR ALL TO authenticated
+  USING (public.is_hr_admin()) WITH CHECK (public.is_hr_admin());
+
+CREATE POLICY leave_types_select ON public.leave_types
+  FOR SELECT TO authenticated USING (TRUE);
+
+CREATE POLICY leave_types_hr_manage ON public.leave_types
+  FOR ALL TO authenticated
+  USING (public.is_hr_admin()) WITH CHECK (public.is_hr_admin());
+
+CREATE POLICY holidays_select ON public.holidays
+  FOR SELECT TO authenticated USING (TRUE);
+
+CREATE POLICY holidays_hr_manage ON public.holidays
+  FOR ALL TO authenticated
+  USING (public.is_hr_admin()) WITH CHECK (public.is_hr_admin());
+
+-- id_counters: HR Admin read-only; mutations via SECURITY DEFINER functions
+CREATE POLICY id_counters_hr_select ON public.id_counters
+  FOR SELECT TO authenticated USING (public.is_hr_admin());
+
+-- ----------------------------------------------------------------------------
+-- Users
+-- ----------------------------------------------------------------------------
+CREATE POLICY users_select_own_or_hr ON public.users
+  FOR SELECT TO authenticated
+  USING (id = auth.uid() OR public.is_hr_admin());
+
+CREATE POLICY users_hr_manage ON public.users
+  FOR ALL TO authenticated
+  USING (public.is_hr_admin()) WITH CHECK (public.is_hr_admin());
+
+-- ----------------------------------------------------------------------------
+-- Applicants & Conversions (HR Admin only)
+-- ----------------------------------------------------------------------------
+CREATE POLICY applicants_hr_all ON public.applicants
+  FOR ALL TO authenticated
+  USING (public.is_hr_admin()) WITH CHECK (public.is_hr_admin());
+
+CREATE POLICY applicant_conversions_hr_select ON public.applicant_conversions
+  FOR SELECT TO authenticated
+  USING (public.is_hr_admin());
+
+-- ----------------------------------------------------------------------------
+-- Employees & Employment History
+-- HR Admin: full access | Supervisor: own team + self | Employee: self only
+-- ----------------------------------------------------------------------------
+CREATE POLICY employees_select ON public.employees
+  FOR SELECT TO authenticated
+  USING (
+    public.is_hr_admin()
+    OR id = public.current_user_employee_id()
+    OR supervisor_id = public.current_user_employee_id()
+  );
+
+CREATE POLICY employees_hr_write ON public.employees
+  FOR INSERT TO authenticated WITH CHECK (public.is_hr_admin());
+
+CREATE POLICY employees_hr_update ON public.employees
+  FOR UPDATE TO authenticated
+  USING (public.is_hr_admin()) WITH CHECK (public.is_hr_admin());
+
+CREATE POLICY employment_history_select ON public.employment_history
+  FOR SELECT TO authenticated
+  USING (
+    public.is_hr_admin()
+    OR employee_id = public.current_user_employee_id()
+    OR public.is_supervisor_of(employee_id)
+  );
+
+CREATE POLICY employment_history_hr_insert ON public.employment_history
+  FOR INSERT TO authenticated WITH CHECK (public.is_hr_admin());
+
+-- ----------------------------------------------------------------------------
+-- Leave Balances, Requests, Approvals, Transactions
+-- ----------------------------------------------------------------------------
+CREATE POLICY leave_balances_select ON public.leave_balances
+  FOR SELECT TO authenticated
+  USING (
+    public.is_hr_admin()
+    OR employee_id = public.current_user_employee_id()
+    OR public.is_supervisor_of(employee_id)
+  );
+
+CREATE POLICY leave_requests_select ON public.leave_requests
+  FOR SELECT TO authenticated
+  USING (
+    public.is_hr_admin()
+    OR employee_id = public.current_user_employee_id()
+    OR public.is_supervisor_of(employee_id)
+  );
+
+CREATE POLICY leave_approvals_select ON public.leave_approvals
+  FOR SELECT TO authenticated
+  USING (
+    public.is_hr_admin()
+    OR EXISTS (
+      SELECT 1
+      FROM public.leave_requests lr
+      WHERE lr.id = request_id
+        AND (lr.employee_id = public.current_user_employee_id() OR public.is_supervisor_of(lr.employee_id))
+    )
+  );
+
+CREATE POLICY leave_transactions_select ON public.leave_transactions
+  FOR SELECT TO authenticated
+  USING (
+    public.is_hr_admin()
+    OR employee_id = public.current_user_employee_id()
+    OR public.is_supervisor_of(employee_id)
+  );
+
+-- ----------------------------------------------------------------------------
+-- Audit Logs (HR Admin read-only; no insert/update/delete from app users)
+-- ----------------------------------------------------------------------------
+CREATE POLICY audit_logs_hr_select ON public.audit_logs
+  FOR SELECT TO authenticated
+  USING (public.is_hr_admin());
