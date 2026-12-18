@@ -2,23 +2,32 @@
 
 Text wireframes show structure, not final visuals. The clickable sample design linked in PLAN.md is the visual reference. Every screen needs four states: **loading, empty, error, loaded**.
 
+## Visual style
+
+- **Theme:** purple accent (`#6d3be0`), white sidebar, light grey page background, rounded cards, deep-purple greeting banner on the dashboard.
+- **Status colors:** green = Approved/Active/Hired, orange = Pending/Suspended, red = Rejected/Terminated, grey = Cancelled/Resigned/Converted, purple = informational. Always paired with text, never color alone.
+- **Icons:** line icons (Lucide).
+
 ## App shell (all logged-in screens)
 
 ```
-+--------------------------------------------------------------+
-| HRIS              [Search]                 Jane D. (HR Admin) v |
-+------------+-------------------------------------------------+
-| Dashboard  |  Page title                       [Primary action] |
-| Applicants |  ------------------------------------------------ |
-| Employees  |                                                   |
-| Leave      |            page content                           |
-| ...        |                                                   |
-| Attendance |                                                   |
-|  (soon)    |                                                   |
-+------------+-------------------------------------------------+
++----------------+---------------------------------------------------+
+| [logo]         | Workspace > Page     [bell] (SA) Super Admin  Sign out |
+| Employee Core  +---------------------------------------------------+
+| HR workspace   |                                                   |
+| OVERVIEW       |  page content                                     |
+|  Dashboard     |                                                   |
+| PEOPLE         |                                                   |
+|  Applicants .. |                                                   |
+| TIME OFF       |                                                   |
+| ADMINISTRATION |                                                   |
+| ROADMAP        |                                                   |
+| [Connected to  |                                                   |
+|  Supabase]     |                                                   |
++----------------+---------------------------------------------------+
 ```
 
-Sidebar is generated per role (see roles-and-menus.md). Collapses to a hamburger on narrow screens.
+Sidebar is generated per role (see roles-and-menus.md). Collapses to a hamburger on narrow screens. The mockup adds a yellow "Mock: view as" role switch in the top bar; the real app has none.
 
 ---
 
@@ -39,15 +48,20 @@ Email + password, "Sign in" button, inline error for bad credentials. Uses Supab
 
 ```
 HR Admin
-+-----------+-----------+-----------+-----------+
-| Employees | Active    | Pending   | Open      |
-|   42      |   39      | leave: 5  | applicants|
-+-----------+-----------+-----------+-----------+
-| Leave awaiting approval        | Headcount by dept |
-| Name  Type  Dates  [Approve]   | (bar chart)       |
-| ...                            |                   |
-+--------------------------------+-------------------+
-| Applicant pipeline (New > Screening > Interview > Hired) |
++----------------------------------------------------------+
+| (date)  Good morning, Super.                 [purple banner] |
+| Here's what's happening across your people operations today. |
+| [Add applicant]                                              |
++----------------------------------------------------------+
++---------------------------+---------------------------+
+| [icon] Active employees   | [icon] Applicants in      |
+| 39                        |        pipeline  3        |
+| 42 total records          | 1 hired, ready to convert |
++---------------------------+---------------------------+
+| [icon] Leave awaiting     | [icon] Approved this month|
+|        approval  1        | 4 days of leave           |
++---------------------------+---------------------------+
+| Leave awaiting approval  [Approve]  | Headcount by dept  |
 | Recent activity (from audit log)                         |
 +----------------------------------------------------------+
 ```
@@ -135,6 +149,25 @@ File leave
 - Employees cannot approve their own request. The UI hides the buttons and the database blocks it.
 - Calls `file_leave`, `decide_leave`, `cancel_leave`. The working-day count shown in the form is a preview; the database result is authoritative.
 
+### 7b. Leave Calendar `/leave/calendar`  (All)
+
+Company-wide schedule with inline approvals. Layout follows the team's reference screenshot.
+
+```
+Leave Calendar                              [CSV] [iCal (.ics)] [Print / PDF]
+Company-wide leave schedule, coverage timeline, and inline approvals.
+[Month|Week|Team timeline] [All departments v] [All employees v]
+[All leave types v] [All active statuses v]   Reasons: HR & approver only
++--------------------------------------------+----------------------+
+| December 2026          [Today] < >         | Friday, Dec 18, 2026 |
+| SUN MON TUE WED THU FRI SAT                | 0 on leave           |
+| 29  30   1   2   3   4   5                 | (people on that day, |
+| ... events as colored chips, holiday chip  |  Approve / Reject    |
++--------------------------------------------+  for pending)        |
+```
+
+Click a day to list who is on leave. Approved = solid purple chip, pending = light purple, holidays = grey. Leave reasons are visible to HR and the approver only. Week and Team timeline views are planned; the mockup shows Month only.
+
 ## 8. Leave balances `/leave-balances`  (HR; Supervisor read-only for team)
 
 ```
@@ -164,14 +197,20 @@ Later (6): Leave balance, Who is on leave, Masterlist, Turnover, Probation due, 
 
 No edit or delete controls anywhere. Paginated (server-side).
 
+Color code: Action is a colored badge (Leave decision = purple, Conversion = green, Status change = orange, Credit adjustment = teal). Details show the record ID as a code chip and old → new values as status badges. A legend sits above the filters.
+
 ## 11. Setup `/setup/*`  (HR manage; Supervisor view)
 
 Tabs: Departments, Positions, Employment types, Leave types, Holidays. Each is a table with Add/Edit and an **Active toggle** (never delete). Positions belong to one department. Holidays feed the working-day count.
 
+## 11b. User Access `/access`  (HR)
+
+Table of user accounts: user, linked employee, role dropdown (HR Admin / Supervisor / Employee), status, Save. **Invite user** button. In the MVP the HR Admin manages accounts; a System Admin role can take this over later.
+
 ## 12. System pages
 
 - **Access denied** (role lacks permission), **Not found**, **Generic error** boundary with "Try again".
-- Attendance and Onboarding: no pages, only greyed-out menu entries.
+- Attendance (Phase 2) and Onboarding (Phase 3): no pages, only greyed-out Roadmap entries with phase badges.
 
 ---
 

@@ -20,20 +20,27 @@ Three roles for the MVP: **HR Admin**, **Supervisor**, **Employee**. A System Ad
 ```
 HR Admin               Supervisor             Employee
 --------------------   --------------------   --------------------
-Dashboard              Dashboard              Dashboard
-Applicants             My Team                My Profile
-Employees              Leave                  Leave
-Leave                  Reports                
-Leave Balances                                
-Reports                                       
-Audit Trail                                   
-Setup                                         
+OVERVIEW               OVERVIEW               OVERVIEW
+ Dashboard              Dashboard              Dashboard
+PEOPLE                 PEOPLE                 PEOPLE
+ Applicants             My Team                My Profile
+ Employees
+TIME OFF               TIME OFF               TIME OFF
+ Leave Requests         Leave Requests         Leave Requests
+ Leave Calendar         Leave Calendar         Leave Calendar
+ Leave Balances
+ADMINISTRATION         ADMINISTRATION
+ Reports                Reports
+ Audit Trail
+ Setup
+ User Access
 --------------------   --------------------   --------------------
-Attendance (soon)      Attendance (soon)      Attendance (soon)
-Onboarding (soon)      Onboarding (soon)      Onboarding (soon)
+ROADMAP                ROADMAP                ROADMAP
+ Attendance  Phase 2    Attendance  Phase 2    Attendance  Phase 2
+ Onboarding  Phase 3    Onboarding  Phase 3    Onboarding  Phase 3
 ```
 
-"Soon" items are greyed out and not clickable.
+Roadmap items are greyed out and not clickable. The sidebar footer shows a "Connected to Supabase" status card.
 
 ## Routes and guards
 
@@ -50,6 +57,8 @@ Onboarding (soon)      Onboarding (soon)      Onboarding (soon)
 | `/me` | Shortcut to own profile | Employee |
 | `/leave` | Leave requests (own / team / all by role) | All |
 | `/leave/new` | File leave | All |
+| `/leave/calendar` | Leave calendar (month, week, team timeline) | All (supervisor: team; employee: own and coverage without reasons) |
+| `/access` | User Access (accounts and roles) | HR |
 | `/leave-balances` | Balances and adjustments | HR (Supervisor read-only view of team) |
 | `/reports` | Report picker | HR, Supervisor |
 | `/reports/:reportId` | A single report | HR, Supervisor |

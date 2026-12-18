@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HRIS Mockup (Employee Core)</title>
+<style>
+:root{--bg:#f4f6fa;--card:#fff;--ink:#1c2433;--mute:#6b768a;--line:#e3e8f0;--brand:#6d3be0;--brand-d:#5a2fc4;
+--ok:#177a4b;--okbg:#e2f5ea;--warn:#a05a00;--warnbg:#fff1db;--bad:#b3261e;--badbg:#fde7e5;--info:#6d3be0;--infobg:#efe9fd;--side:#fff;--tint:#efe9fd}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,Segoe UI,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+.app{display:grid;grid-template-columns:300px 1fr;grid-template-rows:76px 1fr;min-height:100vh}
+.top{grid-column:2;grid-row:1;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:18px;padding:0 32px}
+.crumb{color:var(--mute);font-size:16px}.crumb b{color:var(--ink);margin-left:8px}.crumb i{font-style:normal;margin-left:8px}
+.top .sp{flex:1}
+.bell{width:36px;height:36px;display:grid;place-items:center;color:var(--mute)}
+.who{display:flex;align-items:center;gap:12px;padding-left:18px;border-left:1px solid var(--line)}
+.av{width:44px;height:44px;border-radius:50%;background:#fbe3ee;color:#b3306a;display:grid;place-items:center;font-weight:700}
+.who b{display:block;line-height:1.2}.who small{color:var(--mute)}
+.signout{color:var(--brand);font-weight:700;background:none;border:0;cursor:pointer;display:flex;gap:6px;align-items:center;font-size:14px}
+.viewas{display:flex;align-items:center;gap:8px;font-size:12px;color:#6b5b00;background:#fff8d6;border:1px solid #e8d77a;padding:4px 10px;border-radius:8px}
+select,input,textarea{font:inherit}
+select{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.side{grid-row:1/3;grid-column:1;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:0;height:100vh;position:sticky;top:0}
+.brand{display:flex;gap:14px;align-items:center;padding:26px 30px 18px}
+.brand .lg{width:64px;height:64px;border-radius:18px;background:linear-gradient(135deg,#7c4df0,#5a2fc4);display:grid;place-items:center;color:#fff;box-shadow:0 8px 18px #6d3be055}
+.brand b{font-size:22px;letter-spacing:-.5px;display:block;line-height:1.1}.brand span{color:var(--mute);font-size:15px}
+.nav{flex:1;overflow:auto;padding:0 20px}
+.grp{font-weight:700;color:#4a5468;margin:22px 0 8px 18px;font-size:15px}
+.side a.nl{display:flex;gap:14px;align-items:center;padding:15px 18px;border-radius:14px;color:#3b4558;text-decoration:none;margin-bottom:6px;font-weight:600;font-size:17px;cursor:pointer}
+.side a.nl:hover{background:#f6f3fe}.side a.nl.on{background:var(--tint);color:var(--brand-d)}
+.side a.soon{opacity:.4;cursor:not-allowed;pointer-events:none}
+.conn{margin:16px 20px 20px;padding:16px 18px;border-radius:14px;background:#f6f7fb}
+.conn b{display:block;font-size:16px;margin-bottom:4px}.conn span{color:var(--mute)}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#1fa463;margin-right:8px}
+.hero{background:linear-gradient(120deg,#3b1a86,#52269f);color:#fff;border-radius:22px;padding:44px 50px;margin-bottom:22px;position:relative;overflow:hidden}
+.hero:after{content:"✦";position:absolute;right:140px;top:50px;font-size:120px;color:#ffffff40}
+.hero:before{content:"";position:absolute;right:-120px;top:-60px;width:520px;height:520px;border-radius:50%;border:1px solid #ffffff22;box-shadow:0 0 0 40px #ffffff08,0 0 0 90px #ffffff06}
+.hero small{display:flex;gap:10px;align-items:center;font-weight:600;font-size:16px;opacity:.95}
+.hero h1{font-size:46px;letter-spacing:-1.5px;margin:18px 0 6px}.hero p{margin:0 0 24px;font-size:18px;opacity:.95}
+.hero .btn{background:transparent;color:#fff;border-color:#ffffff88;position:relative;z-index:1;font-size:16px;padding:14px 20px;display:inline-flex;gap:10px;align-items:center}
+.hero .btn:hover{background:#ffffff1f}
+.tile{width:64px;height:64px;border-radius:16px;background:var(--tint);color:var(--brand);display:grid;place-items:center;margin-bottom:18px}
+.stat .l{font-size:19px;font-weight:700;color:#3b4558}.stat .n{font-size:38px;font-weight:800;margin:4px 0}.stat .sub{color:var(--mute);font-size:16px}
+.g2x{grid-template-columns:1fr 1fr}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.cal div{min-height:70px;border:1px solid var(--line);border-radius:10px;padding:6px;font-size:12px;color:var(--mute)}
+.cal .h{min-height:0;border:0;font-weight:700;text-align:center}.cal span{display:block;margin-top:4px;background:var(--tint);color:var(--brand-d);border-radius:6px;padding:2px 6px;font-weight:600}
+.main{padding:34px 44px;overflow:auto;grid-column:2}
+h1{font-size:22px;margin:0}h2{font-size:15px;margin:0 0 12px}
+.head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.grid{display:grid;gap:16px}.g4{grid-template-columns:repeat(4,1fr)}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:2fr 1fr}
+.btn{border:1px solid var(--line);background:#fff;padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:600;color:var(--ink)}
+.btn:hover{background:var(--bg)}.btn.p{background:var(--brand);border-color:var(--brand);color:#fff}.btn.p:hover{background:var(--brand-d)}
+.btn.sm{padding:4px 10px;font-size:12px}.btn.ok{background:var(--okbg);color:var(--ok);border-color:#bfe6cf}.btn.no{background:var(--badbg);color:var(--bad);border-color:#f3c3be}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;color:var(--mute);font-size:12px;font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}tr.click{cursor:pointer}tr.click:hover{background:var(--bg)}
+.badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600}
+.b-ok{background:var(--okbg);color:var(--ok)}.b-warn{background:var(--warnbg);color:var(--warn)}.b-bad{background:var(--badbg);color:var(--bad)}.b-info{background:var(--infobg);color:var(--info)}.b-mute{background:#eceff4;color:var(--mute)}
+.filters{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.filters input{padding:8px 12px;border:1px solid var(--line);border-radius:8px;min-width:220px}
+label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--mute)}
+.f input,.f select,.f textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.f{margin-bottom:14px}.row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px}
+.tabs a{padding:9px 16px;cursor:pointer;color:var(--mute);border-bottom:2px solid transparent;font-weight:600}
+.tabs a.on{color:var(--brand);border-color:var(--brand)}
+.steps{display:flex;gap:8px;margin-bottom:18px}
+.steps div{flex:1;padding:10px;border-radius:8px;background:#eceff4;color:var(--mute);font-weight:600;text-align:center}
+.steps .on{background:var(--brand);color:#fff}.steps .done{background:var(--okbg);color:var(--ok)}
+.bar{height:10px;border-radius:5px;background:var(--brand);margin:4px 0 10px}
+.bars .r{display:grid;grid-template-columns:110px 1fr 28px;gap:8px;align-items:center}.bars .bar{margin:6px 0}
+.note{padding:10px 12px;border-radius:8px;background:var(--warnbg);color:var(--warn);margin-bottom:14px;font-size:13px}
+.tl{border-left:2px solid var(--line);margin-left:6px;padding-left:16px}.tl div{margin-bottom:14px;position:relative}
+.tl div:before{content:"";position:absolute;left:-23px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--brand)}
+.tl small{color:var(--mute)}
+.toast{position:fixed;right:24px;bottom:24px;background:var(--side);color:#fff;padding:12px 18px;border-radius:10px;box-shadow:0 6px 24px #0003;display:none}
+.modal{position:fixed;inset:0;background:#0006;display:none;align-items:center;justify-content:center}
+.modal .box{background:#fff;border-radius:12px;padding:22px;width:460px;max-width:92vw}
+.login{min-height:100vh;display:flex;align-items:center;justify-content:center}.login .card{width:340px}
+.mock{position:fixed;left:50%;transform:translateX(-50%);bottom:8px;background:#fff8d6;border:1px solid #e8d77a;padding:3px 12px;border-radius:99px;font-size:11px;color:#6b5b00;z-index:5}
+.deny{text-align:center;padding:60px 0;color:var(--mute)}
+@media(max-width:900px){.app{grid-template-columns:1fr}.side{display:none}.g4,.g2,.g3,.g2x{grid-template-columns:1fr}.top,.main{grid-column:1}}
+.btn.big{font-size:17px;padding:14px 22px;border-radius:12px;display:inline-flex;gap:10px;align-items:center}
+select.big{font-size:17px;padding:16px 18px;border-radius:12px;min-width:180px}
+.seg{display:flex;padding:4px;border:1px solid var(--line);border-radius:12px;background:#fafbfd}.seg a{padding:14px 20px;border-radius:9px;font-weight:700;color:var(--brand);cursor:pointer;font-size:17px}.seg a.on{background:var(--brand);color:#fff}
+.cal2 .hd{display:grid;grid-template-columns:repeat(7,1fr);background:#e7e3f1}.cal2 .hd b{padding:16px 20px;font-size:14px;letter-spacing:.5px;color:#4a5468}
+.cal2 .bd{display:grid;grid-template-columns:repeat(7,1fr)}.day{min-height:120px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:14px 16px;cursor:pointer}.day:nth-child(7n){border-right:0}
+.day .dn{font-size:19px;color:#3b4558}.day.out .dn{color:#8a93a5}.day.sel{background:#f6f3fe;box-shadow:inset 0 0 0 2px var(--brand)}
+.ev{display:block;margin-top:6px;background:var(--brand);color:#fff;border-radius:6px;padding:3px 8px;font-size:12px;font-weight:600}.ev.pend{background:#e6dcfb;color:var(--brand-d)}.ev.hol{background:#eceff4;color:var(--mute)}
+.rm{display:inline-block;margin-left:auto;font-size:12px;font-weight:700;background:#eef0f5;color:#4a5468;padding:4px 10px;border-radius:8px}
+.side .nl.soon{justify-content:flex-start}
+.b-pur{background:#efe9fd;color:#5a2fc4}.b-teal{background:#dff4f1;color:#0b6b62}
+.code{font-family:Consolas,monospace;font-size:12px;background:#f3f4f8;color:#4a5468;padding:2px 7px;border-radius:6px}
+.chg{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.chg i{font-style:normal;color:var(--mute)}
+.leg{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;font-size:12px;color:var(--mute);align-items:center}
+</style>
+</head>
+<body>
+<div class="mock">DESIGN MOCKUP: sample data only, nothing is saved</div>
+<div id="root"></div>
+<div class="toast" id="toast"></div>
+<div class="modal" id="modal"><div class="box" id="modalbox"></div></div>
+
+<script>
+/* ---------- sample data ---------- */
+const DEPTS=['Human Resources','Finance','IT','Operations'];
+const EMPS=[
+ {id:'EMP-2026-00001',n:'Maria Santos',d:'Operations',p:'Operations Lead',t:'Regular',s:'Active',sup:'Carlo Reyes',hire:'2024-03-04',team:true,mail:'maria.santos@company.ph'},
+ {id:'EMP-2026-00002',n:'Carlo Reyes',d:'Operations',p:'Operations Manager',t:'Regular',s:'Active',sup:'—',hire:'2021-06-14',team:false,mail:'carlo.reyes@company.ph'},
+ {id:'EMP-2026-00003',n:'Liza Cruz',d:'Finance',p:'Accountant',t:'Probationary',s:'Active',sup:'Carlo Reyes',hire:'2026-07-01',team:true,mail:'liza.cruz@company.ph'},
+ {id:'EMP-2026-00004',n:'Ben Ramos',d:'IT',p:'Developer',t:'Contractual',s:'Suspended',sup:'Carlo Reyes',hire:'2025-02-10',team:true,mail:'ben.ramos@company.ph'},
+ {id:'EMP-2026-00005',n:'Ana Lim',d:'Human Resources',p:'HR Officer',t:'Regular',s:'Active',sup:'—',hire:'2022-09-05',team:false,mail:'ana.lim@company.ph'},
+ {id:'EMP-2026-00006',n:'Paolo Diaz',d:'IT',p:'Support',t:'Part-time',s:'Resigned',sup:'Carlo Reyes',hire:'2023-01-16',team:true,mail:'paolo.diaz@company.ph'}];
+const APPS=[
+ {id:'APP-2026-00011',n:'Ana Reyes',pos:'Clerk',s:'Hired',date:'Dec 02'},
+ {id:'APP-2026-00012',n:'Jun Bautista',pos:'Developer',s:'Interview',date:'Dec 05'},
+ {id:'APP-2026-00013',n:'Kim Torres',pos:'Accountant',s:'Screening',date:'Dec 09'},
+ {id:'APP-2026-00014',n:'Rico Dela Cruz',pos:'Support',s:'New',date:'Dec 14'},
+ {id:'APP-2026-00010',n:'Joy Mendoza',pos:'HR Officer',s:'Converted',date:'Nov 20'}];
+let LEAVE=[
+ {id:'LV-2026-0007',e:'Maria Santos',type:'Vacation',dates:'Dec 21 – Dec 25',days:4,s:'Pending'},
+ {id:'LV-2026-0006',e:'Liza Cruz',type:'Sick',dates:'Dec 10',days:1,s:'Approved'},
+ {id:'LV-2026-0005',e:'Ben Ramos',type:'Emergency',dates:'Dec 03 – Dec 04',days:2,s:'Rejected'},
+ {id:'LV-2026-0004',e:'Maria Santos',type:'Vacation',dates:'Nov 28',days:0.5,s:'Pending'}];
+const AUDIT=[
+ ['Dec 18 09:41','Ana Lim','Leave decision','leave_requests','LV-2026-0006: Pending → Approved'],
+ ['Dec 18 09:12','Ana Lim','Conversion','employees','APP-2026-00010 → EMP-2026-00006'],
+ ['Dec 17 16:30','Ana Lim','Status change','employees','EMP-2026-00004: Active → Suspended'],
+ ['Dec 17 14:05','Carlo Reyes','Leave decision','leave_requests','LV-2026-0005: Pending → Rejected'],
+ ['Dec 16 10:20','Ana Lim','Credit adjustment','leave_balances','Liza Cruz, Sick: +1 (correction)']];
+const BAL=[['Maria Santos',11,15,3],['Liza Cruz',15,14,3],['Ben Ramos',15,15,1],['Carlo Reyes',9,12,3]];
+
+/* ---------- roles & menu ---------- */
+const IC={
+ dash:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+ app:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+ emp:'<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"/>',
+ cal:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/>',
+ wallet:'<path d="M3 7a2 2 0 0 1 2-2h12v4"/><rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="16" cy="13.5" r="1.3"/>',
+ plane:'<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2l-1 1 6.3 3.5-3 3-3-.5-1 1 4 2 2 4 1-1-.5-3 3-3 3.5 6.3z"/>',
+ chart:'<path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/>',
+ log:'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
+ gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+ bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
+ out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+ add:'<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M19 8v6M16 11h6"/>',
+ box:'<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>'};
+const ic=(k,sz=24)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
+const MENU=[
+ {g:'Overview',k:'dash',l:'Dashboard',i:'dash',r:['hr','sup','emp']},
+ {g:'People',k:'applicants',l:'Applicants',i:'app',r:['hr']},
+ {g:'People',k:'employees',l:'Employees',i:'emp',r:['hr']},
+ {g:'People',k:'team',l:'My Team',i:'emp',r:['sup']},
+ {g:'People',k:'me',l:'My Profile',i:'user',r:['emp']},
+ {g:'Time off',k:'leave',l:'Leave Requests',i:'cal',r:['hr','sup','emp']},
+ {g:'Time off',k:'calendar',l:'Leave Calendar',i:'cal',r:['hr','sup','emp']},
+ {g:'Time off',k:'balances',l:'Leave Balances',i:'wallet',r:['hr']},
+ {g:'Administration',k:'reports',l:'Reports',i:'chart',r:['hr','sup']},
+ {g:'Administration',k:'audit',l:'Audit Trail',i:'log',r:['hr']},
+ {g:'Administration',k:'setup',l:'Setup',i:'gear',r:['hr']},
+ {g:'Administration',k:'access',l:'User Access',i:'user',r:['hr']}];
+const ROLES={hr:'HR Admin (Ana Lim)',sup:'Supervisor (Carlo Reyes)',emp:'Employee (Maria Santos)'};
+let role='hr', page='login', arg=null, tab='Overview', step=1, setupTab='Departments', leaveSheet=false;
+
+const $=s=>document.querySelector(s);
+const badge=s=>{const m={Active:'ok',Approved:'ok',Hired:'ok',Converted:'mute',Pending:'warn',Screening:'info',Interview:'info',New:'info',Suspended:'warn',Rejected:'bad',Resigned:'mute',Terminated:'bad',Retired:'mute',Cancelled:'mute'};return `<span class="badge b-${m[s]||'mute'}">${s}</span>`};
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',2200)}
+function modal(html){$('#modalbox').innerHTML=html;$('#modal').style.display='flex'}
+function closeModal(){$('#modal').style.display='none'}
+function go(p,a){page=p;arg=a||null;tab='Overview';step=1;render()}
+const allowed=p=>{const m=MENU.find(x=>x.k===p);if(m)return m.r.includes(role);
+ if(['applicant','convert'].includes(p))return role==='hr';if(p==='profile')return true;if(p==='report')return role!=='emp';return true};
+
+/* ---------- pages ---------- */
+function Stat(i,l,n,sub){return `<div class="card stat"><div class="tile">${ic(i,28)}</div><div class="l">${l}</div><div class="n">${n}</div><div class="sub">${sub}</div></div>`}
+function Hero(){const nm={hr:'Super',sup:'Carlo',emp:'Maria'}[role];
+ return `<div class="hero"><small>${ic('cal',20)} Friday, December 18</small><h1>Good morning, ${nm}.</h1><p>${role==='emp'?'Here is your leave summary and recent requests.':role==='sup'?'Here is what is happening with your team today.':"Here's what's happening across your people operations today."}</p>
+ ${role==='hr'?`<button class="btn" onclick="go('applicants')">${ic('app',20)} Add applicant</button>`:role==='emp'?`<button class="btn" onclick="openFile()">${ic('plane',20)} File leave</button>`:''}</div>`}
+function Dashboard(){
+ const pend=LEAVE.filter(l=>l.s==='Pending').length;
+ if(role==='emp')return Hero()+`<div class="grid g2x">${Stat('plane','Vacation left',11,'of 15 credits')}${Stat('wallet','Sick left',15,'of 15 credits')}${Stat('cal','Emergency left',3,'of 3 credits')}${Stat('log','Pending requests',2,'awaiting approval')}</div>
+ <div class="card" style="margin-top:20px"><h2>My recent requests</h2>${LeaveTable(LEAVE.filter(l=>l.e==='Maria Santos'),false)}</div>`;
+ const hr=role==='hr';
+ return Hero()+`<div class="grid g2x">${Stat('emp','Active employees',hr?39:11,hr?'42 total records':'12 team members')}${hr?Stat('add','Applicants in pipeline',3,'1 hired, ready to convert'):Stat('cal','On leave today',1,'Liza Cruz')}${Stat('cal','Leave awaiting approval',pend,'pending requests')}${Stat('plane','Approved this month',4,'days of leave')}</div>
+ <div class="grid g3" style="margin-top:20px"><div class="card"><h2>Leave awaiting approval</h2>${LeaveTable(LEAVE.filter(l=>l.s==='Pending'),true)}</div>
+ <div class="card bars"><h2>${hr?'Headcount by department':'Team by status'}</h2>${(hr?[['Operations',14],['IT',11],['Finance',9],['Human Resources',8]]:[['Active',11],['Suspended',1]]).map(([a,b])=>`<div class="r"><span>${a}</span><div class="bar" style="width:${b*7}%"></div><b>${b}</b></div>`).join('')}</div></div>
+ ${hr?`<div class="card" style="margin-top:20px"><h2>Recent activity</h2>${AUDIT.slice(0,3).map(a=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)"><b>${a[1]}</b> · ${a[4]}<br><small style="color:var(--mute)">${a[0]}</small></div>`).join('')}</div>`:''}`}
+let selDay=18,calView='Month';
+const EVT=[{n:'Liza Cruz',t:'SL',from:10,to:10,s:'Approved'},{n:'Maria Santos',t:'VL',from:21,to:24,s:'Pending'},{n:'Maria Santos',t:'VL',from:28,to:28,s:'Pending'}];
+const onDay=d=>EVT.filter(e=>d>=e.from&&d<=e.to);
+function Calendar(){
+ const cells=[];for(let i=0;i<35;i++){const off=i-1;const o=off<1||off>31;cells.push({d:off,o,n:off<1?30+off:off>31?off-31:off})}
+ const sel=onDay(selDay);
+ return `<div class="head"><div><h1 style="font-size:40px;letter-spacing:-1px">Leave Calendar</h1><div style="color:var(--mute);font-size:17px;margin-top:6px">Company-wide leave schedule, coverage timeline, and inline approvals.</div></div>
+ <div style="display:flex;gap:12px"><button class="btn big" onclick="toast('CSV export (mock)')">${ic('out',20)} CSV</button><button class="btn big" onclick="toast('iCal export (mock)')">${ic('cal',20)} iCal (.ics)</button><button class="btn big" onclick="toast('Print / PDF (mock)')">${ic('log',20)} Print / PDF</button></div></div>
+ <div class="card" style="margin-bottom:20px"><div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center">
+ <div class="seg">${['Month','Week','Team timeline'].map(v=>`<a class="${v===calView?'on':''}" onclick="calView='${v}';render()">${v}</a>`).join('')}</div>
+ <select class="big"><option>All departments</option>${DEPTS.map(d=>`<option>${d}</option>`)}</select><select class="big"><option>All employees</option>${EMPS.map(e=>`<option>${e.n}</option>`)}</select><select class="big"><option>All leave types</option><option>Vacation</option><option>Sick</option><option>Emergency</option></select>
+ <select class="big"><option>All active statuses</option><option>Approved</option><option>Pending</option></select><span style="margin-left:auto;color:var(--mute)">${ic('user',16)} Reasons: HR &amp; approver only</span></div></div>
+ <div class="grid" style="grid-template-columns:2fr 1fr;align-items:start"><div class="card" style="padding:0;overflow:hidden">
+ <div style="display:flex;justify-content:space-between;align-items:center;padding:26px 38px"><h2 style="font-size:26px;margin:0">December 2026</h2><div style="display:flex;gap:14px;align-items:center"><button class="btn big" onclick="selDay=18;render()">Today</button><a style="color:var(--brand);cursor:pointer;font-size:22px" onclick="toast('Previous month (mock)')">‹</a><a style="color:var(--brand);cursor:pointer;font-size:22px" onclick="toast('Next month (mock)')">›</a></div></div>
+ <div class="cal2"><div class="hd">${['SUN','MON','TUE','WED','THU','FRI','SAT'].map(d=>`<b>${d}</b>`).join('')}</div>
+ <div class="bd">${cells.map(c=>{const ev=c.o?[]:onDay(c.d);const hol=!c.o&&c.d===25;return `<div class="day ${c.o?'out':''} ${!c.o&&c.d===selDay?'sel':''}" onclick="${c.o?'':`selDay=${c.d};render()`}"><div class="dn">${c.n}</div>${ev.map(e=>`<span class="ev ${e.s==='Pending'?'pend':''}">${e.n.split(' ')[0]} · ${e.t}</span>`).join('')}${hol?'<span class="ev hol">Holiday</span>':''}</div>`}).join('')}</div></div></div>
+ <div class="card" style="padding:30px"><h2 style="font-size:26px;margin:0 0 4px">${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][(selDay+1)%7]}, December ${selDay}, 2026</h2><div style="color:var(--mute);font-size:17px">${sel.length} on leave</div>
+ ${sel.length?sel.map(e=>`<div style="margin-top:16px;padding:12px;border:1px solid var(--line);border-radius:12px"><b>${e.n}</b> ${badge(e.s)}<br><small style="color:var(--mute)">${e.t==='VL'?'Vacation':'Sick'} · Dec ${e.from}${e.to>e.from?' – '+e.to:''}</small>${e.s==='Pending'&&role!=='emp'?`<div style="margin-top:8px"><button class="btn sm ok" onclick="toast('Approved inline (mock)')">Approve</button> <button class="btn sm no" onclick="toast('Reject needs a reason (mock)')">Reject</button></div>`:''}</div>`).join(''):`<p style="text-align:center;color:var(--mute);font-size:17px;margin:70px 0 40px">No one is scheduled on leave on this date.</p>`}</div></div>`}
+function UserAccess(){return `<div class="head"><h1>User Access</h1><button class="btn p" onclick="toast('Invite user (mock)')">+ Invite user</button></div>
+ <div class="card"><table><tr><th>User</th><th>Linked employee</th><th>Role</th><th>Status</th><th></th></tr>
+ ${[['Ana Lim','EMP-2026-00005','HR Admin','Active'],['Carlo Reyes','EMP-2026-00002','Supervisor','Active'],['Maria Santos','EMP-2026-00001','Employee','Active'],['Ben Ramos','EMP-2026-00004','Employee','Suspended']].map(u=>`<tr><td>${u[0]}</td><td>${u[1]}</td><td><select><option>${u[2]}</option><option>HR Admin</option><option>Supervisor</option><option>Employee</option></select></td><td>${badge(u[3])}</td><td><button class="btn sm" onclick="toast('Access updated (mock)')">Save</button></td></tr>`).join('')}</table>
+ <p style="color:var(--mute);font-size:12px">In the MVP, HR Admin manages accounts and roles. A System Admin role can take this over later.</p></div>`}
+
+function Applicants(){return `<div class="head"><h1>Applicants</h1><button class="btn p" onclick="addApplicant()">+ Add applicant</button></div>
+ <div class="filters"><input placeholder="Search name or ID"><select><option>All statuses</option><option>New</option><option>Screening</option><option>Interview</option><option>Hired</option><option>Converted</option></select></div>
+ <div class="card"><table><tr><th>Applicant ID</th><th>Name</th><th>Position</th><th>Applied</th><th>Status</th></tr>
+ ${APPS.map(a=>`<tr class="click" onclick="go('applicant','${a.id}')"><td>${a.id}</td><td>${a.n}</td><td>${a.pos}</td><td>${a.date}</td><td>${badge(a.s)}</td></tr>`).join('')}</table></div>`}
+
+function Applicant(){const a=APPS.find(x=>x.id===arg);
+ return `<div class="head"><h1>${a.n} ${badge(a.s)}</h1><div>${a.s==='Hired'?`<button class="btn p" onclick="go('convert','${a.id}')">Convert to employee</button>`:''}<button class="btn" onclick="go('applicants')">Back</button></div></div>
+ <div class="grid g2"><div class="card"><h2>Details</h2><p>ID: ${a.id}<br>Position applied: ${a.pos}<br>Applied: ${a.date}</p></div>
+ <div class="card"><h2>Status history</h2><div class="tl"><div>New<br><small>Nov 28</small></div><div>Screening<br><small>Dec 01</small></div><div>${a.s}<br><small>${a.date}</small></div></div>
+ <p style="color:var(--mute);font-size:12px">Convert appears only when status is Hired.</p></div></div>`}
+
+function Convert(){const a=APPS.find(x=>x.id===arg);
+ const S=['1 Verify','2 Assign','3 Confirm'];
+ const body=step===1?`<p><b>${a.n}</b> (${a.id}), applied for ${a.pos}. Confirm these details are correct.</p>`:
+ step===2?`<div class="row2"><div class="f"><label>Department</label><select>${DEPTS.map(d=>`<option>${d}</option>`)}</select></div><div class="f"><label>Position</label><select><option>${a.pos}</option></select></div>
+ <div class="f"><label>Employment type</label><select><option>Probationary</option><option>Regular</option></select></div><div class="f"><label>Supervisor</label><select><option>Carlo Reyes</option></select></div>
+ <div class="f"><label>Hire date</label><input type="date" value="2027-01-05"></div><div class="f"><label>Start date</label><input type="date" value="2027-01-05"></div></div>`:
+ `<p>Summary: <b>${a.n}</b> → Operations, ${a.pos}, Probationary, supervisor Carlo Reyes, starts Jan 5, 2027.</p><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" checked> Clearance confirmed</label>`;
+ return `<div class="head"><h1>Convert to employee</h1></div><div class="card" style="max-width:720px"><div class="steps">${S.map((s,i)=>`<div class="${i+1===step?'on':i+1<step?'done':''}">${s}</div>`).join('')}</div>${body}
+ <div style="display:flex;justify-content:space-between;margin-top:18px"><button class="btn" onclick="${step>1?'step--;render()':`go('applicant','${a.id}')`}">${step>1?'Back':'Cancel'}</button>
+ <button class="btn p" onclick="${step<3?'step++;render()':`toast('Created EMP-2026-00007, Applicant ID kept');go('employees')`}">${step<3?'Next':'Convert'}</button></div></div>`}
+
+function Employees(){const list=role==='sup'?EMPS.filter(e=>e.team):EMPS;
+ return `<div class="head"><h1>${role==='sup'?'My Team':'Employees'}</h1><div><button class="btn" onclick="toast('CSV export (mock)')">Export CSV</button> ${role==='hr'?'<button class="btn p" onclick="toast(\'Add direct hire form (mock)\')">+ Add direct hire</button>':''}</div></div>
+ <div class="filters"><input placeholder="Search name or ID"><select><option>All departments</option>${DEPTS.map(d=>`<option>${d}</option>`)}</select><select><option>All statuses</option><option>Active</option><option>Suspended</option><option>Resigned</option></select></div>
+ <div class="card"><table><tr><th>Employee ID</th><th>Name</th><th>Department</th><th>Position</th><th>Status</th></tr>
+ ${list.map(e=>`<tr class="click" onclick="go('profile','${e.id}')"><td>${e.id}</td><td>${e.n}</td><td>${e.d}</td><td>${e.p}</td><td>${badge(e.s)}</td></tr>`).join('')}</table></div>`}
+
+function Profile(){const e=EMPS.find(x=>x.id===(role==='emp'?EMPS[0].id:arg))||EMPS[0];const hr=role==='hr';
+ const tabs=['Overview','Leave','History'];
+ const body=tab==='Overview'?`<div class="grid g2"><div class="card"><h2>Personal</h2><p>Name: ${e.n}<br>Email: ${e.mail}<br>Hired: ${e.hire}</p></div><div class="card"><h2>Assignment</h2><p>Department: ${e.d}<br>Position: ${e.p}<br>Type: ${e.t}<br>Supervisor: ${e.sup}</p></div></div>`:
+ tab==='Leave'?`<div class="card"><h2>Balances 2026</h2><p>Vacation <b>11</b> · Sick <b>15</b> · Emergency <b>3</b></p>${LeaveTable(LEAVE.filter(l=>l.e===e.n),false)}</div>`:
+ `<div class="card"><div class="tl"><div><b>Hired</b> as ${e.p}, ${e.d}<br><small>${e.hire}</small></div><div><b>Type changed</b> Probationary → ${e.t}<br><small>2025-03-04 · reason: passed probation</small></div><div><b>Status</b> ${e.s}<br><small>Dec 17 · by Ana Lim</small></div></div></div>`;
+ return `<div class="head"><div><h1>${e.n} ${badge(e.s)}</h1><small style="color:var(--mute)">${e.id}</small></div>
+ <div>${hr?`<button class="btn" onclick="toast('Edit info (mock)')">Edit</button> <button class="btn" onclick="toast('Change assignment (mock)')">Change assignment</button> <button class="btn p" onclick="statusModal()">Change status</button>`:''}</div></div>
+ <div class="tabs">${tabs.map(t=>`<a class="${t===tab?'on':''}" onclick="tab='${t}';render()">${t}</a>`).join('')}</div>${body}`}
+
+function LeaveTable(rows,act){if(!rows.length)return '<p style="color:var(--mute)">No requests.</p>';
+ return `<table><tr><th>Request</th><th>Employee</th><th>Type</th><th>Dates</th><th>Days</th><th>Status</th>${act||role!=='emp'?'<th></th>':''}</tr>${rows.map(l=>`<tr><td>${l.id}</td><td>${l.e}</td><td>${l.type}</td><td>${l.dates}</td><td>${l.days}</td><td>${badge(l.s)}</td>
+ <td>${l.s==='Pending'&&role!=='emp'?`<button class="btn sm ok" onclick="decide('${l.id}','Approved')">Approve</button> <button class="btn sm no" onclick="rejectModal('${l.id}')">Reject</button>`:''}${l.s==='Pending'&&role==='emp'&&l.e==='Maria Santos'?`<button class="btn sm" onclick="decide('${l.id}','Cancelled')">Cancel</button>`:''}</td></tr>`).join('')}</table>`}
+function Leave(){let rows=LEAVE;if(role==='emp')rows=LEAVE.filter(l=>l.e==='Maria Santos');if(role==='sup')rows=LEAVE.filter(l=>l.e!=='Carlo Reyes');
+ return `<div class="head"><h1>Leave requests</h1><button class="btn p" onclick="openFile()">+ File leave</button></div>
+ <div class="filters"><select><option>All statuses</option><option>Pending</option><option>Approved</option></select><select><option>All types</option><option>Vacation</option><option>Sick</option><option>Emergency</option></select></div>
+ <div class="card">${LeaveTable(rows,true)}</div>`}
+function openFile(){modal(`<h2>File leave</h2><div class="f"><label>Type</label><select><option>Vacation</option><option>Sick</option><option>Emergency</option></select></div>
+ <div class="row2"><div class="f"><label>Start</label><input type="date" value="2027-01-12"></div><div class="f"><label>End</label><input type="date" value="2027-01-14"></div></div>
+ <label style="display:flex;gap:8px;margin-bottom:12px"><input type="checkbox"> Half day</label>
+ <div class="card" style="background:var(--infobg);border:0;margin-bottom:12px">Working days: <b>3</b> (weekends and holidays excluded)<br>Balance: 11 → 8 after approval</div>
+ <div class="f"><label>Reason</label><textarea rows="2"></textarea></div>
+ <div style="text-align:right"><button class="btn" onclick="closeModal()">Cancel</button> <button class="btn p" onclick="closeModal();toast('Leave filed as Pending')">Submit</button></div>`)}
+function decide(id,s){const l=LEAVE.find(x=>x.id===id);l.s=s;toast(`${id}: ${s}`);render()}
+function rejectModal(id){modal(`<h2>Reject ${id}</h2><div class="f"><label>Reason (required)</label><textarea rows="3"></textarea></div><div style="text-align:right"><button class="btn" onclick="closeModal()">Cancel</button> <button class="btn no" onclick="closeModal();decide('${id}','Rejected')">Reject</button></div>`)}
+function statusModal(){modal(`<h2>Change employment status</h2><div class="f"><label>New status</label><select><option>Active</option><option>Suspended</option><option>Resigned</option><option>Terminated</option><option>Retired</option></select></div>
+ <div class="row2"><div class="f"><label>Effective date</label><input type="date"></div><div class="f"><label>Reason (required)</label><input></div></div><div style="text-align:right"><button class="btn" onclick="closeModal()">Cancel</button> <button class="btn p" onclick="closeModal();toast('Status changed and history recorded')">Save</button></div>`)}
+function addApplicant(){modal(`<h2>Add applicant</h2><div class="f"><label>Full name</label><input></div><div class="f"><label>Email</label><input></div><div class="f"><label>Position applied</label><select><option>Clerk</option><option>Developer</option></select></div><div style="text-align:right"><button class="btn" onclick="closeModal()">Cancel</button> <button class="btn p" onclick="closeModal();toast('Applicant APP-2026-00015 created')">Save</button></div>`)}
+
+function Balances(){return `<div class="head"><h1>Leave balances</h1><select><option>2026</option></select></div>
+ <div class="card"><table><tr><th>Employee</th><th>Vacation</th><th>Sick</th><th>Emergency</th><th></th></tr>${BAL.map(b=>`<tr><td>${b[0]}</td><td>${b[1]}</td><td>${b[2]}</td><td>${b[3]}</td><td><button class="btn sm" onclick="adjModal('${b[0]}')">Adjust</button></td></tr>`).join('')}</table>
+ <p style="color:var(--mute);font-size:12px">Remaining = entitled + adjusted − used. Click Adjust to add credits with a reason; every change appears in credit history.</p></div>`}
+function adjModal(n){modal(`<h2>Adjust credits: ${n}</h2><div class="row2"><div class="f"><label>Leave type</label><select><option>Vacation</option><option>Sick</option></select></div><div class="f"><label>Amount (+/−)</label><input type="number" value="1"></div></div><div class="f"><label>Reason (required)</label><input></div><div style="text-align:right"><button class="btn" onclick="closeModal()">Cancel</button> <button class="btn p" onclick="closeModal();toast('Adjustment saved and logged')">Save</button></div>`)}
+
+const REPORTS=[['Headcount','Employees by department and status',1],['Leave summary','Requests and days per leave type',1],['Applicant pipeline','Applicants per position and stage',0],['Employee movement','Hires, separations, transfers',1],['Leave balance','Remaining credits (planned)',0],['Who is on leave','Approved leave by date (planned)',1],['Masterlist','All employee fields (planned)',0],['Turnover rate','Monthly separations (planned)',0],['Probation due','Reaching 6 months (planned)',0],['Audit report','Changes by user (planned)',0]];
+function Reports(){return `<div class="head"><h1>Reports</h1></div><div class="grid g4">${REPORTS.map((r,i)=>{const built=i<4;const hide=role==='sup'&&i===2;return hide?'':`<div class="card ${built?'':'soon'}" style="${built?'cursor:pointer':'opacity:.5'}" ${built?`onclick="go('report',${i})"`:''}><h2>${r[0]}</h2><p style="color:var(--mute);margin:0 0 8px">${r[1]}</p>${built?badge('Active').replace('Active','Built'):'<span class="badge b-mute">Planned</span>'}</div>`}).join('')}</div>`}
+function Report(){const r=REPORTS[arg];return `<div class="head"><h1>${r[0]}</h1><div><button class="btn" onclick="toast('CSV export (mock)')">Export CSV</button> <button class="btn" onclick="toast('Print (mock)')">Print</button> <button class="btn" onclick="go('reports')">Back</button></div></div>
+ <div class="card"><table><tr><th>Department</th><th>Active</th><th>Suspended</th><th>Resigned</th><th>Total</th></tr>${[['Operations',13,1,0],['IT',10,1,1],['Finance',9,0,0],['Human Resources',8,0,0]].map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td><td>${x[2]}</td><td>${x[3]}</td><td><b>${x[1]+x[2]+x[3]}</b></td></tr>`).join('')}</table>
+ <p style="color:var(--mute);font-size:12px">Sample layout. Each report reuses the same filter bar and table.</p></div>`}
+
+const ACT={'Leave decision':'pur','Conversion':'ok','Status change':'warn','Credit adjustment':'teal'};
+const CHG=t=>{const m=t.match(/^(.*?): (.*?) → (.*)$/);if(m){const c=x=>({Approved:'ok',Rejected:'bad',Pending:'warn',Active:'ok',Suspended:'warn',Resigned:'mute',Terminated:'bad'})[x]||'mute';return `<div class="chg"><span class="code">${m[1]}</span> <span class="badge b-${c(m[2])}">${m[2]}</span><i>→</i><span class="badge b-${c(m[3])}">${m[3]}</span></div>`}
+ const n=t.match(/^(.*?) → (.*)$/);if(n)return `<div class="chg"><span class="code">${n[1]}</span><i>→</i><span class="code">${n[2]}</span></div>`;
+ return t.replace(/(\+\d+)/,'<span class="badge b-ok">$1</span>')};
+function Audit(){return `<div class="head"><h1>Audit trail</h1><button class="btn" onclick="toast('CSV export (mock)')">Export CSV</button></div>
+ <div class="leg">Color code: ${Object.entries(ACT).map(([k,v])=>`<span class="badge b-${v}">${k}</span>`).join('')} <span class="badge b-ok">Approved / Active</span><span class="badge b-warn">Pending / Suspended</span><span class="badge b-bad">Rejected / Terminated</span></div>
+ <div class="filters"><select><option>All users</option></select><select><option>All actions</option></select><input type="date"><input type="date"></div>
+ <div class="card"><table><tr><th>When</th><th>User</th><th>Action</th><th>Table</th><th>Details</th></tr>${AUDIT.map(a=>`<tr><td>${a[0]}</td><td>${a[1]}</td><td><span class="badge b-${ACT[a[2]]||'mute'}">${a[2]}</span></td><td><span class="code">${a[3]}</span></td><td>${CHG(a[4])}</td></tr>`).join('')}</table>
+ <p style="color:var(--mute);font-size:12px">Read-only. No edit or delete controls exist.</p></div>`}
+
+function Setup(){const T=['Departments','Positions','Employment types','Leave types','Holidays'];
+ const data={Departments:DEPTS.map((d,i)=>[`D${i+1}`,d]),Positions:[['P1','Operations Lead · Operations'],['P2','Developer · IT'],['P3','Accountant · Finance']],'Employment types':[['T1','Regular'],['T2','Probationary'],['T3','Contractual'],['T4','Part-time']],'Leave types':[['VL','Vacation · 15 credits'],['SL','Sick · 15 credits'],['EL','Emergency · 3 credits']],Holidays:[['Dec 25','Christmas Day'],['Dec 30','Rizal Day'],['Jan 1','New Year']]};
+ return `<div class="head"><h1>Setup</h1><button class="btn p" onclick="toast('Add form (mock)')">+ Add</button></div>
+ <div class="tabs">${T.map(t=>`<a class="${t===setupTab?'on':''}" onclick="setupTab='${t}';render()">${t}</a>`).join('')}</div>
+ <div class="card"><table><tr><th>Code</th><th>Name</th><th>Active</th></tr>${data[setupTab].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td><input type="checkbox" checked onchange="toast('Deactivated, never deleted')"></td></tr>`).join('')}</table></div>`}
+
+function Login(){return `<div class="login"><div class="card"><h1 style="color:var(--brand);margin-bottom:14px">HRIS</h1><div class="f"><label>Email</label><input value="ana.lim@company.ph"></div><div class="f"><label>Password</label><input type="password" value="password"></div>
+ <button class="btn p" style="width:100%" onclick="go('dash')">Sign in</button><p style="color:var(--mute);font-size:12px">Mock: pick a role after signing in using “View as”.</p></div></div>`}
+function Denied(){return `<div class="deny"><h1>Access denied</h1><p>Your role does not have permission to view this page.</p><button class="btn p" onclick="go('dash')">Back to dashboard</button></div>`}
+
+const PAGES={dash:Dashboard,applicants:Applicants,applicant:Applicant,convert:Convert,employees:Employees,team:Employees,profile:Profile,me:Profile,leave:Leave,balances:Balances,calendar:Calendar,access:UserAccess,reports:Reports,report:Report,audit:Audit,setup:Setup};
+
+const TITLES={dash:'Dashboard',applicants:'Applicants',applicant:'Applicant',convert:'Convert to employee',employees:'Employees',team:'My Team',profile:'Employee profile',me:'My Profile',leave:'Leave Requests',calendar:'Leave Calendar',balances:'Leave Balances',reports:'Reports',report:'Report',audit:'Audit Trail',setup:'Setup',access:'User Access'};
+function render(){
+ if(page==='login'){$('#root').innerHTML=Login();return}
+ if(role==='emp'&&page==='me')arg=EMPS[0].id;
+ const menu=MENU.filter(m=>m.r.includes(role));
+ const on=page==='profile'?(role==='sup'?'team':role==='emp'?'me':'employees'):['applicant','convert'].includes(page)?'applicants':page==='report'?'reports':page;
+ const content=allowed(page)?PAGES[page]():Denied();
+ let last='';const nav=menu.map(m=>{const h=m.g!==last?`<div class="grp">${m.g}</div>`:'';last=m.g;return h+`<a class="nl ${m.k===on?'on':''}" onclick="go('${m.k}')" href="#">${ic(m.i)}${m.l}</a>`}).join('');
+ const who={hr:['SA','Super Admin','HR Admin'],sup:['CR','Carlo Reyes','Supervisor'],emp:['MS','Maria Santos','Employee']}[role];
+ $('#root').innerHTML=`<div class="app"><nav class="side"><div class="brand"><div class="lg">${ic('box',30)}</div><div><b>Employee Core</b><span>HR workspace</span></div></div>
+ <div class="nav">${nav}<hr style="border:0;border-top:1px solid var(--line);margin:14px 0 0"><div class="grp">Roadmap</div><a class="nl soon">${ic('cal')}Attendance<span class="rm">Phase 2</span></a><a class="nl soon">${ic('add')}Onboarding<span class="rm">Phase 3</span></a></div>
+ <div class="conn"><b>Connected to Supabase</b><span><i class="dot"></i>Live Employee Core database</span></div></nav>
+ <header class="top"><div class="crumb">Workspace <i>›</i> <b>${TITLES[page]}</b></div><div class="sp"></div>
+ <div class="viewas">Mock: view as <select onchange="role=this.value;go('dash')">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${k===role?'selected':''}>${v}</option>`).join('')}</select></div>
+ <div class="bell">${ic('bell')}</div><div class="who"><div class="av">${who[0]}</div><div><b>${who[1]}</b><small>${who[2]}</small></div></div>
+ <button class="signout" onclick="go('login')">${ic('out',20)} Sign out</button></header>
+ <main class="main">${content}</main></div>`;
+}
+document.addEventListener('click',e=>{if(e.target.tagName==='A'&&e.target.getAttribute('href')==='#')e.preventDefault();if(e.target.id==='modal')closeModal()});
+render();
+</script>
+</body>
+</html>

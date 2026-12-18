@@ -12,9 +12,13 @@ Source material: `PLAN.md` (planning report, Dec 16 2026) and `HRIS_Project_Stru
 | [roles-and-menus.md](roles-and-menus.md) | What each role sees and can do; sidebar per role; route guards |
 | [folder-structure.md](folder-structure.md) | Agreed `src/` layout, naming rules, and who owns what |
 
+## Clickable mockup
+
+Open [`mockup/index.html`](mockup/index.html) in a browser (no install). It uses sample data only and has a "Mock: view as" switch for the three roles. The visual style (purple theme, grouped sidebar, greeting banner, icon stat cards) follows the team's reference screenshots; screens without a reference (Applicants, Employees, Leave Requests, Reports, Setup) use the same style by assumption and should be checked against the real design.
+
 ## Scope
 
-- **Build now (Employee Core):** Auth, Dashboard, Applicants, Employees, Leave, Reports, Audit trail, Setup.
+- **Build now (Employee Core):** Auth, Dashboard, Applicants, Employees, Leave (requests, calendar, balances), Reports, Audit trail, Setup, User Access.
 - **Placeholders only:** Attendance (phase 2), Onboarding (phase 3) appear greyed-out in the sidebar. No folders for them yet.
 - **Not in the project template, deliberately left out:** payroll, recruitment workflow, performance.
 
