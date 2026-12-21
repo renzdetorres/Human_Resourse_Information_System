@@ -47,8 +47,11 @@ export const authController = {
   async changePassword(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
     try {
       if (!req.user) throw new UnauthorizedError();
-      const { new_password } = req.body as { new_password: string };
-      await authService.changePassword(req.user.id, new_password);
+      const { current_password, new_password } = req.body as {
+        current_password: string;
+        new_password: string;
+      };
+      await authService.changePassword(req.user, current_password, new_password);
       sendSuccess(res, null, 'Password updated successfully');
     } catch (err) {
       next(err);

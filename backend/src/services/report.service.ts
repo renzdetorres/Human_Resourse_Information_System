@@ -47,7 +47,8 @@ export class ReportService {
       client
         .from('leave_requests')
         .select(
-          'id, request_no, start_date, end_date, days, status, employee:employees(id, employee_no, full_name), leave_type:leave_types(code, name)'
+          'id, request_no, start_date, end_date, days, status, employee:employees(id, employee_no, full_name), leave_type:leave_types(code, name)',
+          { count: 'exact' }
         )
         .eq('status', 'Pending')
         .order('created_at', { ascending: true })
@@ -73,7 +74,7 @@ export class ReportService {
       counts: {
         total_employees: employees.length,
         active_employees: activeCount,
-        pending_leave_requests: (pendingLeavesRes.data ?? []).length,
+        pending_leave_requests: pendingLeavesRes.count ?? (pendingLeavesRes.data ?? []).length,
       },
       headcount_by_department: Array.from(byDepartment.entries()).map(([department, count]) => ({
         department,
@@ -86,22 +87,53 @@ export class ReportService {
       return base;
     }
 
-    // HR Admin gets applicant pipeline & recent activity
-    const [applicantsRes, auditRes] = await Promise.all([
+    // HR Admin gets applicant pipeline, approved leave days this month, & recent activity
+    const now = new Date();
+    const monthStart = formatIsoDate(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)));
+    const monthEnd = formatIsoDate(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)));
+
+    const [applicantsRes, auditRes, approvedMonthRes] = await Promise.all([
       client.from('applicants').select('status'),
       client.from('audit_logs').select('*').order('at', { ascending: false }).limit(15),
+      client
+        .from('leave_requests')
+        .select('days')
+        .eq('status', 'Approved')
+        .lte('start_date', monthEnd)
+        .gte('end_date', monthStart),
     ]);
 
     if (applicantsRes.error) throw mapSupabaseError(applicantsRes.error);
     if (auditRes.error) throw mapSupabaseError(auditRes.error);
+    if (approvedMonthRes.error) throw mapSupabaseError(approvedMonthRes.error);
 
     const pipelineMap = new Map<string, number>();
+    let applicantsInPipeline = 0;
+    let hiredReadyToConvert = 0;
     for (const app of applicantsRes.data ?? []) {
       pipelineMap.set(app.status, (pipelineMap.get(app.status) ?? 0) + 1);
+      if (app.status !== 'Converted' && app.status !== 'Rejected') {
+        applicantsInPipeline += 1;
+      }
+      if (app.status === 'Hired') {
+        hiredReadyToConvert += 1;
+      }
     }
+
+    const approvedLeaveDaysThisMonth = Number(
+      (approvedMonthRes.data ?? [])
+        .reduce((sum, row) => sum + Number(row.days ?? 0), 0)
+        .toFixed(2)
+    );
 
     return {
       ...base,
+      counts: {
+        ...base.counts,
+        applicants_in_pipeline: applicantsInPipeline,
+        hired_ready_to_convert: hiredReadyToConvert,
+        approved_leave_days_this_month: approvedLeaveDaysThisMonth,
+      },
       applicant_pipeline: Array.from(pipelineMap.entries()).map(([status, count]) => ({
         status,
         count,
@@ -390,44 +422,71 @@ export class ReportService {
     });
   }
 
-  // 8. Turnover Rate report (monthly separations / average headcount)
+  // 8. Turnover Rate report (monthly separations / average active headcount for that month)
   async getTurnoverRateReport(client: AppSupabaseClient, year: number) {
     const [employeesRes, historyRes] = await Promise.all([
       client.from('employees').select('id, hire_date, status'),
       client
         .from('employment_history')
-        .select('effective_date, to_value')
+        .select('employee_id, effective_date, to_value')
         .eq('change_type', 'StatusChange')
-        .gte('effective_date', `${year}-01-01`)
         .lte('effective_date', `${year}-12-31`),
     ]);
 
     if (employeesRes.error) throw mapSupabaseError(employeesRes.error);
     if (historyRes.error) throw mapSupabaseError(historyRes.error);
 
-    const totalHeadcount = Math.max(1, (employeesRes.data ?? []).length);
-    const months = Array.from({ length: 12 }, (_, idx) => ({
-      month: `${year}-${String(idx + 1).padStart(2, '0')}`,
-      separations: 0,
-      average_headcount: totalHeadcount,
-      turnover_rate_percent: 0,
-    }));
+    const employees = employeesRes.data ?? [];
+    const separationDateByEmployee = new Map<string, string>();
+    const monthlySeparations = Array<number>(12).fill(0);
 
     for (const row of historyRes.data ?? []) {
       const toVal = row.to_value as { status?: string } | null;
       if (toVal?.status && SEPARATED_EMPLOYMENT_STATUSES.includes(toVal.status as never)) {
-        const mIdx = Number(row.effective_date.slice(5, 7)) - 1;
-        if (mIdx >= 0 && mIdx < 12) {
-          months[mIdx].separations += 1;
+        const existing = separationDateByEmployee.get(row.employee_id);
+        if (!existing || row.effective_date > existing) {
+          separationDateByEmployee.set(row.employee_id, row.effective_date);
+        }
+        if (row.effective_date.startsWith(`${year}-`)) {
+          const mIdx = Number(row.effective_date.slice(5, 7)) - 1;
+          if (mIdx >= 0 && mIdx < 12) {
+            monthlySeparations[mIdx] += 1;
+          }
         }
       }
     }
 
-    for (const m of months) {
-      m.turnover_rate_percent = Number(((m.separations / m.average_headcount) * 100).toFixed(2));
-    }
+    return Array.from({ length: 12 }, (_, idx) => {
+      const monthStart = formatIsoDate(new Date(Date.UTC(year, idx, 1)));
+      const monthEnd = formatIsoDate(new Date(Date.UTC(year, idx + 1, 0)));
 
-    return months;
+      let headcountStart = 0;
+      let headcountEnd = 0;
+
+      for (const emp of employees) {
+        const sepDate = separationDateByEmployee.get(emp.id);
+        const isSeparatedWithoutHistory =
+          !sepDate && SEPARATED_EMPLOYMENT_STATUSES.includes(emp.status as never);
+
+        if (emp.hire_date <= monthStart && !isSeparatedWithoutHistory && (!sepDate || sepDate >= monthStart)) {
+          headcountStart += 1;
+        }
+        if (emp.hire_date <= monthEnd && !isSeparatedWithoutHistory && (!sepDate || sepDate > monthEnd)) {
+          headcountEnd += 1;
+        }
+      }
+
+      const avgHeadcount = Number(((headcountStart + headcountEnd) / 2).toFixed(2));
+      const separations = monthlySeparations[idx];
+      const rate = avgHeadcount > 0 ? Number(((separations / avgHeadcount) * 100).toFixed(2)) : 0;
+
+      return {
+        month: `${year}-${String(idx + 1).padStart(2, '0')}`,
+        separations,
+        average_headcount: avgHeadcount,
+        turnover_rate_percent: rate,
+      };
+    });
   }
 
   // 9. Probation Due report (Probationary employees reaching 6 months)

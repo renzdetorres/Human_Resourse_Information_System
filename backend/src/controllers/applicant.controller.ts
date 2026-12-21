@@ -74,4 +74,17 @@ export const applicantController = {
       next(err);
     }
   },
+
+  async getHistory(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.supabase) throw new UnauthorizedError();
+      const history = await applicantService.getApplicantHistory(
+        req.supabase,
+        String(req.params.id)
+      );
+      sendSuccess(res, history, 'Applicant history retrieved');
+    } catch (err) {
+      next(err);
+    }
+  },
 };

@@ -1,11 +1,7 @@
-import {
-  ApplicantStatus,
-  EmploymentStatus,
-  HistoryChangeType,
-  LeaveRequestStatus,
-  LeaveTxnType,
-  RoleName,
-} from '../config/constants';
+// ============================================================================
+// Employee Core HRIS — Supabase Database TypeScript Definitions
+// Aligned with supabase/migrations/001-004 (18 Tables + 11 RPCs)
+// ============================================================================
 
 export type Json =
   | string
@@ -15,6 +11,39 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[];
 
+export type RoleName = 'hr_admin' | 'supervisor' | 'employee';
+
+export type ApplicantStatus =
+  | 'New'
+  | 'Screening'
+  | 'Interview'
+  | 'Hired'
+  | 'Rejected'
+  | 'Converted';
+
+export type EmploymentStatusCode =
+  | 'Active'
+  | 'Suspended'
+  | 'Resigned'
+  | 'Terminated'
+  | 'Retired';
+
+export type LeaveRequestStatus = 'Pending' | 'Approved' | 'Rejected' | 'Cancelled';
+export type LeaveDecision = 'Approved' | 'Rejected';
+export type LeaveApprovalDecision = 'Approved' | 'Rejected' | 'Cancelled';
+export type LeaveTxnType = 'Grant' | 'Deduction' | 'Adjustment' | 'Reversal';
+export type HalfDayPeriod = 'AM' | 'PM';
+
+export type HistoryChangeType =
+  | 'Hire'
+  | 'Conversion'
+  | 'StatusChange'
+  | 'DepartmentTransfer'
+  | 'PositionChange'
+  | 'EmploymentTypeChange'
+  | 'SupervisorChange'
+  | 'AssignmentChange';
+
 export interface RoleRow {
   id: number;
   name: RoleName;
@@ -22,7 +51,7 @@ export interface RoleRow {
 }
 
 export interface EmploymentStatusRow {
-  code: EmploymentStatus;
+  code: EmploymentStatusCode;
   label: string;
   is_separated: boolean;
 }
@@ -111,7 +140,7 @@ export interface EmployeeRow {
   supervisor_id: string | null;
   hire_date: string;
   start_date: string;
-  status: EmploymentStatus;
+  status: EmploymentStatusCode;
   birth_date: string | null;
   address: string | null;
   civil_status: string | null;
@@ -173,7 +202,7 @@ export interface LeaveRequestRow {
   start_date: string;
   end_date: string;
   is_half_day: boolean;
-  half_day_period: 'AM' | 'PM' | null;
+  half_day_period: HalfDayPeriod | null;
   days: number;
   paid_days: number;
   unpaid_days: number;
@@ -187,7 +216,7 @@ export interface LeaveRequestRow {
 export interface LeaveApprovalRow {
   id: string;
   request_id: string;
-  decision: 'Approved' | 'Rejected' | 'Cancelled';
+  decision: LeaveApprovalDecision;
   approver_id: string | null;
   remarks: string | null;
   decided_at: string;
@@ -217,6 +246,48 @@ export interface AuditLogRow {
   new_value: Json | null;
 }
 
+export interface LeaveCalendarItem {
+  request_id: string;
+  request_no: string;
+  employee_id: string;
+  employee_no: string;
+  employee_name: string;
+  department_id: string;
+  department_name: string;
+  leave_type_id: string;
+  leave_type_code: string;
+  leave_type_name: string;
+  start_date: string;
+  end_date: string;
+  is_half_day: boolean;
+  half_day_period: HalfDayPeriod | null;
+  days: number;
+  status: 'Pending' | 'Approved';
+  reason: string | null;
+  can_decide: boolean;
+}
+
+export interface ApplicantHistoryItem {
+  audit_id: number;
+  at: string;
+  actor_id: string | null;
+  actor_name: string | null;
+  action: string;
+  old_status: string | null;
+  new_status: string | null;
+  old_value: Json | null;
+  new_value: Json | null;
+}
+
+export interface SupervisorSummary {
+  id: string;
+  employee_no: string;
+  full_name: string;
+  email: string;
+  department_name: string;
+  position_title: string;
+}
+
 export interface Database {
   public: {
     Tables: {
@@ -238,6 +309,125 @@ export interface Database {
       leave_approvals: { Row: LeaveApprovalRow };
       leave_transactions: { Row: LeaveTransactionRow };
       audit_logs: { Row: AuditLogRow };
+    };
+    Functions: {
+      count_working_days: {
+        Args: { p_start_date: string; p_end_date: string; p_is_half_day?: boolean };
+        Returns: number;
+      };
+      convert_applicant: {
+        Args: {
+          p_applicant_id: string;
+          p_department_id: string;
+          p_position_id: string;
+          p_employment_type_id: string;
+          p_hire_date: string;
+          p_start_date: string;
+          p_supervisor_id?: string | null;
+          p_clearance_confirmed?: boolean;
+          p_remarks?: string | null;
+        };
+        Returns: EmployeeRow;
+      };
+      create_direct_hire: {
+        Args: {
+          p_first_name: string;
+          p_last_name: string;
+          p_email: string;
+          p_department_id: string;
+          p_position_id: string;
+          p_employment_type_id: string;
+          p_hire_date: string;
+          p_start_date: string;
+          p_phone?: string | null;
+          p_supervisor_id?: string | null;
+          p_birth_date?: string | null;
+          p_address?: string | null;
+          p_civil_status?: string | null;
+          p_remarks?: string | null;
+        };
+        Returns: EmployeeRow;
+      };
+      change_employee_assignment: {
+        Args: {
+          p_employee_id: string;
+          p_reason: string;
+          p_effective_date: string;
+          p_department_id?: string | null;
+          p_position_id?: string | null;
+          p_employment_type_id?: string | null;
+          p_supervisor_id?: string | null;
+          p_clear_supervisor?: boolean;
+        };
+        Returns: EmployeeRow;
+      };
+      change_employment_status: {
+        Args: {
+          p_employee_id: string;
+          p_new_status: EmploymentStatusCode;
+          p_reason: string;
+          p_effective_date: string;
+        };
+        Returns: EmployeeRow;
+      };
+      file_leave: {
+        Args: {
+          p_employee_id: string;
+          p_leave_type_id: string;
+          p_start_date: string;
+          p_end_date: string;
+          p_reason: string;
+          p_is_half_day?: boolean;
+          p_half_day_period?: HalfDayPeriod | null;
+          p_allow_unpaid?: boolean;
+        };
+        Returns: LeaveRequestRow;
+      };
+      decide_leave: {
+        Args: {
+          p_request_id: string;
+          p_decision: LeaveDecision;
+          p_remarks?: string | null;
+        };
+        Returns: LeaveRequestRow;
+      };
+      cancel_leave: {
+        Args: {
+          p_request_id: string;
+          p_remarks?: string | null;
+        };
+        Returns: LeaveRequestRow;
+      };
+      adjust_leave_balance: {
+        Args: {
+          p_employee_id: string;
+          p_leave_type_id: string;
+          p_year: number;
+          p_amount: number;
+          p_reason: string;
+          p_txn_type?: 'Grant' | 'Adjustment';
+        };
+        Returns: LeaveBalanceRow;
+      };
+      get_leave_calendar: {
+        Args: {
+          p_start_date: string;
+          p_end_date: string;
+          p_department_id?: string | null;
+          p_employee_id?: string | null;
+          p_leave_type_id?: string | null;
+          p_status?: 'Pending' | 'Approved' | null;
+        };
+        Returns: LeaveCalendarItem[];
+      };
+      get_applicant_history: {
+        Args: { p_applicant_id: string };
+        Returns: ApplicantHistoryItem[];
+      };
+      get_my_supervisor: {
+        Args: Record<string, never>;
+        Returns: SupervisorSummary[];
+      };
     };
   };
 }

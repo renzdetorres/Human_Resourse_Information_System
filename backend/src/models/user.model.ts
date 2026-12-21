@@ -20,3 +20,11 @@ export interface UpdateUserInput {
   employee_id?: string | null;
   is_active?: boolean;
 }
+
+export interface UserFilter {
+  role?: RoleName;
+  is_active?: boolean;
+  search?: string;
+  page?: number;
+  limit?: number;
+}

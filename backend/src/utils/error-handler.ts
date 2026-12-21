@@ -59,6 +59,12 @@ export class ValidationError extends AppError {
   }
 }
 
+export class TooManyRequestsError extends AppError {
+  constructor(message = 'Too many requests, please try again later') {
+    super(message, HTTP_STATUS.TOO_MANY_REQUESTS, 'TOO_MANY_REQUESTS');
+  }
+}
+
 interface PostgresLikeError {
   code?: string;
   message?: string;
@@ -80,13 +86,23 @@ export function mapSupabaseError(error: PostgresLikeError, fallbackMessage = 'Da
     case 'PGRST116':
       return new NotFoundError(msg);
     case '23505':
+    case '23001':
       return new ConflictError(msg);
+    case '22007':
+    case '22008':
     case '22023':
     case '22P02':
     case '23502':
     case '23503':
     case '23514':
+    case 'P0001':
       return new BadRequestError(msg);
+    case 'PGRST202':
+      return new AppError(
+        'Database RPC function not found or signature mismatch. Ensure migrations 001-004 are applied.',
+        HTTP_STATUS.INTERNAL_SERVER_ERROR,
+        'RPC_NOT_FOUND'
+      );
     default:
       return new AppError(msg, HTTP_STATUS.INTERNAL_SERVER_ERROR, code || 'DATABASE_ERROR');
   }

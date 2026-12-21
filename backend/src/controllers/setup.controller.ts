@@ -8,6 +8,17 @@ function parseBool(val: unknown): boolean {
 }
 
 export const setupController = {
+  // Roles
+  async listRoles(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.supabase) throw new UnauthorizedError();
+      const items = await setupService.listRoles(req.supabase);
+      sendSuccess(res, items, 'Roles retrieved');
+    } catch (err) {
+      next(err);
+    }
+  },
+
   // Departments
   async listDepartments(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
     try {

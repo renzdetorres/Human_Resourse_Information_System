@@ -13,6 +13,7 @@ import {
   cancelLeaveSchema,
   decideLeaveSchema,
   fileLeaveSchema,
+  leaveCalendarQuerySchema,
   leaveRequestIdParamSchema,
   listLeaveBalancesQuerySchema,
   listLeaveRequestsQuerySchema,
@@ -28,6 +29,13 @@ router.get(
   '/working-days',
   validateQuery(previewWorkingDaysQuerySchema),
   leaveController.previewWorkingDays
+);
+
+// Coverage calendar with role-based reason masking & `can_decide`
+router.get(
+  '/calendar',
+  validateQuery(leaveCalendarQuerySchema),
+  leaveController.calendar
 );
 
 // Leave requests
