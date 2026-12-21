@@ -22,6 +22,7 @@ router.use(authenticate, authorize(ROLES.HR_ADMIN));
 
 router.get('/', validateQuery(listApplicantsQuerySchema), applicantController.list);
 router.get('/:id', validateParams(applicantIdParamSchema), applicantController.getById);
+router.get('/:id/history', validateParams(applicantIdParamSchema), applicantController.getHistory);
 router.post('/', validateBody(createApplicantSchema), applicantController.create);
 router.patch(
   '/:id',

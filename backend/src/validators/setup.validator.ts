@@ -1,11 +1,22 @@
 import { z } from 'zod';
-
-const isoDate = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format');
+import { booleanQuerySchema, isoDateSchema } from './common.validator';
 
 export const setupIdParamSchema = z.object({
   id: z.string().uuid('Invalid record ID'),
+});
+
+export const listSetupQuerySchema = z.object({
+  include_inactive: booleanQuerySchema.default(false),
+});
+
+export const listPositionsQuerySchema = z.object({
+  department_id: z.string().uuid('Invalid department ID').optional(),
+  include_inactive: booleanQuerySchema.default(false),
+});
+
+export const listHolidaysQuerySchema = z.object({
+  year: z.coerce.number().int().min(2000).max(2999).optional(),
+  include_inactive: booleanQuerySchema.default(false),
 });
 
 export const createDepartmentSchema = z.object({
@@ -51,12 +62,17 @@ export const updateEmploymentTypeSchema = z
     message: 'At least one field must be provided',
   });
 
-export const createLeaveTypeSchema = z.object({
-  code: z.string().trim().min(2).max(20).transform((s) => s.toUpperCase()),
-  name: z.string().trim().min(2).max(100),
-  default_credits: z.coerce.number().min(0).max(365),
-  is_paid: z.boolean().default(true),
-});
+export const createLeaveTypeSchema = z
+  .object({
+    code: z.string().trim().min(2).max(20).transform((s) => s.toUpperCase()),
+    name: z.string().trim().min(2).max(100),
+    default_credits: z.coerce.number().min(0).max(365),
+    is_paid: z.boolean().default(true),
+  })
+  .refine((data) => data.is_paid || data.default_credits === 0, {
+    message: 'Unpaid leave types must have default_credits set to 0',
+    path: ['default_credits'],
+  });
 
 export const updateLeaveTypeSchema = z
   .object({
@@ -68,16 +84,23 @@ export const updateLeaveTypeSchema = z
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: 'At least one field must be provided',
-  });
+  })
+  .refine(
+    (data) => data.is_paid !== false || data.default_credits === undefined || data.default_credits === 0,
+    {
+      message: 'Unpaid leave types must have default_credits set to 0',
+      path: ['default_credits'],
+    }
+  );
 
 export const createHolidaySchema = z.object({
-  holiday_date: isoDate,
+  holiday_date: isoDateSchema,
   name: z.string().trim().min(2).max(150),
 });
 
 export const updateHolidaySchema = z
   .object({
-    holiday_date: isoDate.optional(),
+    holiday_date: isoDateSchema.optional(),
     name: z.string().trim().min(2).max(150).optional(),
     is_active: z.boolean().optional(),
   })

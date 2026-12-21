@@ -1,5 +1,5 @@
 import { NextFunction, Response } from 'express';
-import { LeaveBalanceFilter, LeaveRequestFilter } from '../models';
+import { LeaveBalanceFilter, LeaveCalendarFilter, LeaveRequestFilter } from '../models';
 import { leaveService } from '../services';
 import { AuthenticatedRequest } from '../types';
 import { sendCreated, sendSuccess, UnauthorizedError } from '../utils';
@@ -24,6 +24,19 @@ export const leaveController = {
         is_half_day
       );
       sendSuccess(res, preview, 'Working days calculated');
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async calendar(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.supabase) throw new UnauthorizedError();
+      const items = await leaveService.getLeaveCalendar(
+        req.supabase,
+        req.query as unknown as LeaveCalendarFilter
+      );
+      sendSuccess(res, items, 'Leave calendar retrieved');
     } catch (err) {
       next(err);
     }
@@ -77,8 +90,7 @@ export const leaveController = {
       const decided = await leaveService.decideLeave(
         req.supabase,
         String(req.params.id),
-        req.body,
-        req.user
+        req.body
       );
       sendSuccess(res, decided, `Leave request ${decided.status.toLowerCase()}`);
     } catch (err) {
@@ -92,8 +104,7 @@ export const leaveController = {
       const cancelled = await leaveService.cancelLeave(
         req.supabase,
         String(req.params.id),
-        req.body,
-        req.user
+        req.body
       );
       sendSuccess(res, cancelled, 'Leave request cancelled');
     } catch (err) {
@@ -117,7 +128,7 @@ export const leaveController = {
   async adjustBalance(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
     try {
       if (!req.supabase || !req.user) throw new UnauthorizedError();
-      const balance = await leaveService.adjustLeaveBalance(req.supabase, req.body, req.user);
+      const balance = await leaveService.adjustLeaveBalance(req.supabase, req.body);
       sendSuccess(res, balance, 'Leave balance updated');
     } catch (err) {
       next(err);
