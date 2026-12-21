@@ -84,4 +84,13 @@ export interface LeaveBalanceFilter {
   year?: number;
 }
 
+export interface LeaveCalendarFilter {
+  start_date: string;
+  end_date: string;
+  department_id?: string;
+  employee_id?: string;
+  leave_type_id?: string;
+  status?: 'Pending' | 'Approved';
+}
+
 export type LeaveTransactionEntry = LeaveTransactionRow;

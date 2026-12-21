@@ -1,6 +1,5 @@
 import { ROLES } from '../config/constants';
 import { AppSupabaseClient } from '../config/supabase';
-import { calculateWorkingDays } from '../helpers';
 import {
   AdjustLeaveBalanceInput,
   CancelLeaveInput,
@@ -8,11 +7,12 @@ import {
   FileLeaveInput,
   LeaveBalanceFilter,
   LeaveBalanceWithRelations,
+  LeaveCalendarFilter,
   LeaveRequestFilter,
   LeaveRequestWithRelations,
   LeaveTransactionEntry,
 } from '../models';
-import { AuthenticatedUser, LeaveBalanceRow, LeaveRequestRow } from '../types';
+import { AuthenticatedUser, LeaveBalanceRow, LeaveCalendarItem, LeaveRequestRow } from '../types';
 import { BadRequestError, ForbiddenError, mapSupabaseError, NotFoundError } from '../utils';
 
 const LEAVE_REQUEST_SELECT =
@@ -23,7 +23,8 @@ const LEAVE_BALANCE_SELECT =
 
 export class LeaveService {
   /**
-   * Computes live working days excluding weekends and active holidays from the database.
+   * Computes live working days using the PostgreSQL `count_working_days` RPC for 100% parity
+   * with `file_leave`, alongside the active holidays within the requested date range.
    */
   async previewWorkingDays(
     client: AppSupabaseClient,
@@ -31,27 +32,61 @@ export class LeaveService {
     endDate: string,
     isHalfDay = false
   ): Promise<{ start_date: string; end_date: string; is_half_day: boolean; working_days: number; holidays_in_range: string[] }> {
-    const { data: holidays, error } = await client
-      .from('holidays')
-      .select('holiday_date')
-      .eq('is_active', true)
-      .gte('holiday_date', startDate)
-      .lte('holiday_date', endDate);
+    const [daysRes, holidaysRes] = await Promise.all([
+      client.rpc('count_working_days', {
+        p_start_date: startDate,
+        p_end_date: endDate,
+        p_is_half_day: isHalfDay,
+      }),
+      client
+        .from('holidays')
+        .select('holiday_date')
+        .eq('is_active', true)
+        .gte('holiday_date', startDate)
+        .lte('holiday_date', endDate)
+        .order('holiday_date', { ascending: true }),
+    ]);
 
-    if (error) {
-      throw mapSupabaseError(error, 'Failed to fetch holidays');
+    if (daysRes.error) {
+      throw mapSupabaseError(daysRes.error, 'Failed to calculate working days');
+    }
+    if (holidaysRes.error) {
+      throw mapSupabaseError(holidaysRes.error, 'Failed to fetch holidays');
     }
 
-    const holidayDates = (holidays ?? []).map((h: { holiday_date: string }) => h.holiday_date);
-    const workingDays = calculateWorkingDays(startDate, endDate, holidayDates, isHalfDay);
+    const holidayDates = (holidaysRes.data ?? []).map((h: { holiday_date: string }) => h.holiday_date);
 
     return {
       start_date: startDate,
       end_date: endDate,
       is_half_day: isHalfDay,
-      working_days: workingDays,
+      working_days: Number(daysRes.data ?? 0),
       holidays_in_range: holidayDates,
     };
+  }
+
+  /**
+   * Calls the hardened `get_leave_calendar` RPC (coverage calendar with role-based reason masking
+   * and `can_decide` flag aligned with HR-only unpaid overflow approval).
+   */
+  async getLeaveCalendar(
+    client: AppSupabaseClient,
+    filter: LeaveCalendarFilter
+  ): Promise<LeaveCalendarItem[]> {
+    const { data, error } = await client.rpc('get_leave_calendar', {
+      p_start_date: filter.start_date,
+      p_end_date: filter.end_date,
+      p_department_id: filter.department_id ?? null,
+      p_employee_id: filter.employee_id ?? null,
+      p_leave_type_id: filter.leave_type_id ?? null,
+      p_status: filter.status ?? null,
+    });
+
+    if (error) {
+      throw mapSupabaseError(error, 'Failed to load leave calendar');
+    }
+
+    return (data ?? []) as LeaveCalendarItem[];
   }
 
   async listLeaveRequests(
@@ -111,7 +146,7 @@ export class LeaveService {
   }
 
   /**
-   * Calls the atomic PostgreSQL `file_leave` RPC.
+   * Calls the atomic PostgreSQL `file_leave` RPC (caller resolved from auth.uid()).
    */
   async fileLeave(
     client: AppSupabaseClient,
@@ -134,9 +169,8 @@ export class LeaveService {
       p_end_date: input.end_date,
       p_reason: input.reason,
       p_is_half_day: input.is_half_day ?? false,
-      p_half_day_period: input.half_day_period ?? null,
+      p_half_day_period: input.is_half_day ? (input.half_day_period ?? null) : null,
       p_allow_unpaid: input.allow_unpaid ?? false,
-      p_actor_id: actor.id,
     });
 
     if (error || !data) {
@@ -154,14 +188,12 @@ export class LeaveService {
   async decideLeave(
     client: AppSupabaseClient,
     requestId: string,
-    input: DecideLeaveInput,
-    actor: AuthenticatedUser
+    input: DecideLeaveInput
   ): Promise<LeaveRequestRow> {
     const { data, error } = await client.rpc('decide_leave', {
       p_request_id: requestId,
       p_decision: input.decision,
       p_remarks: input.remarks ?? null,
-      p_actor_id: actor.id,
     });
 
     if (error || !data) {
@@ -179,13 +211,11 @@ export class LeaveService {
   async cancelLeave(
     client: AppSupabaseClient,
     requestId: string,
-    input: CancelLeaveInput,
-    actor: AuthenticatedUser
+    input: CancelLeaveInput
   ): Promise<LeaveRequestRow> {
     const { data, error } = await client.rpc('cancel_leave', {
       p_request_id: requestId,
       p_remarks: input.remarks ?? null,
-      p_actor_id: actor.id,
     });
 
     if (error || !data) {
@@ -218,10 +248,12 @@ export class LeaveService {
     return (data ?? []) as LeaveBalanceWithRelations[];
   }
 
+  /**
+   * Calls the atomic PostgreSQL `adjust_leave_balance` RPC (caller resolved from auth.uid()).
+   */
   async adjustLeaveBalance(
     client: AppSupabaseClient,
-    input: AdjustLeaveBalanceInput,
-    actor: AuthenticatedUser
+    input: AdjustLeaveBalanceInput
   ): Promise<LeaveBalanceRow> {
     const { data, error } = await client.rpc('adjust_leave_balance', {
       p_employee_id: input.employee_id,
@@ -230,7 +262,6 @@ export class LeaveService {
       p_amount: input.amount,
       p_reason: input.reason,
       p_txn_type: input.txn_type ?? 'Adjustment',
-      p_actor_id: actor.id,
     });
 
     if (error || !data) {

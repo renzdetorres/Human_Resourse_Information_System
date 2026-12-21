@@ -28,10 +28,38 @@ export const employeeController = {
     }
   },
 
+  async getMe(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.supabase || !req.user) throw new UnauthorizedError();
+      const profile = await employeeService.getMyProfile(req.supabase, req.user);
+      sendSuccess(res, profile, 'Employee profile retrieved');
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async getMySupervisor(
+    req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      if (!req.supabase) throw new UnauthorizedError();
+      const supervisor = await employeeService.getMySupervisor(req.supabase);
+      sendSuccess(res, supervisor, 'Supervisor details retrieved');
+    } catch (err) {
+      next(err);
+    }
+  },
+
   async getById(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
     try {
       if (!req.supabase) throw new UnauthorizedError();
-      const employee = await employeeService.getEmployeeById(req.supabase, String(req.params.id));
+      const employee = await employeeService.getEmployeeById(
+        req.supabase,
+        String(req.params.id),
+        req.user
+      );
       sendSuccess(res, employee, 'Employee retrieved');
     } catch (err) {
       next(err);
@@ -41,7 +69,7 @@ export const employeeController = {
   async createDirectHire(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
     try {
       if (!req.supabase || !req.user) throw new UnauthorizedError();
-      const employee = await employeeService.createDirectHire(req.supabase, req.body, req.user);
+      const employee = await employeeService.createDirectHire(req.supabase, req.body);
       sendCreated(res, employee, 'Employee created successfully');
     } catch (err) {
       next(err);
@@ -68,8 +96,7 @@ export const employeeController = {
       const updated = await employeeService.changeAssignment(
         req.supabase,
         String(req.params.id),
-        req.body,
-        req.user
+        req.body
       );
       sendSuccess(res, updated, 'Employee assignment updated');
     } catch (err) {
@@ -97,7 +124,8 @@ export const employeeController = {
       if (!req.supabase) throw new UnauthorizedError();
       const history = await employeeService.getEmploymentHistory(
         req.supabase,
-        String(req.params.id)
+        String(req.params.id),
+        req.user
       );
       sendSuccess(res, history, 'Employment history retrieved');
     } catch (err) {

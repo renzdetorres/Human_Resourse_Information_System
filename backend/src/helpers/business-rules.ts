@@ -325,3 +325,11 @@ export function toCsv<T extends Record<string, unknown>>(
 
   return [headerLine, ...dataLines].join('\r\n');
 }
+
+/**
+ * Strips PostgREST `.or()` filter syntax characters from user search strings
+ * to prevent filter injection or malformed queries.
+ */
+export function sanitizeSearchTerm(raw: string): string {
+  return raw.replace(/[,()*\\]/g, ' ').replace(/\s+/g, ' ').trim();
+}

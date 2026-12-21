@@ -1,7 +1,7 @@
 -- ============================================================================
 -- Migration 003: Automatic Audit Trail Triggers & Audit Immutability
--- Every create, update, status change, conversion, leave decision and credit
--- adjustment is recorded; audit_logs cannot be edited or deleted.
+-- Every create, update, status change, conversion, leave decision, and credit
+-- adjustment is recorded; audit_logs cannot be edited or deleted by any user.
 -- ============================================================================
 
 CREATE OR REPLACE FUNCTION public.write_audit_log()
@@ -45,7 +45,7 @@ BEGIN
 END;
 $$;
 
--- Protect audit_logs from UPDATE or DELETE by any user
+-- Protect audit_logs from UPDATE or DELETE by any user (including app roles)
 CREATE OR REPLACE FUNCTION public.prevent_audit_log_mutation()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -63,7 +63,7 @@ CREATE TRIGGER trg_audit_logs_immutable
 
 REVOKE UPDATE, DELETE, TRUNCATE ON public.audit_logs FROM PUBLIC, authenticated, anon;
 
--- Attach audit triggers to core HRIS tables
+-- Attach audit triggers to all 14 operational HRIS tables
 DO $$
 DECLARE
   v_table TEXT;

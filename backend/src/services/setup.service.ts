@@ -17,14 +17,26 @@ import {
   UpdateLeaveTypeInput,
   UpdatePositionInput,
 } from '../models';
+import { RoleRow } from '../types';
 import { mapSupabaseError, NotFoundError } from '../utils';
 
 /**
  * Manages reference & setup tables per PLAN.md:
- * Departments, Positions, Employment Types, Employment Statuses, Leave Types, Holidays.
+ * Roles, Departments, Positions, Employment Types, Employment Statuses, Leave Types, Holidays.
  * Records are deactivated (is_active = false) instead of deleted to preserve historical integrity.
  */
 export class SetupService {
+  // --- Roles (Reference Table) ---
+  async listRoles(client: AppSupabaseClient): Promise<RoleRow[]> {
+    const { data, error } = await client
+      .from('roles')
+      .select('*')
+      .order('id', { ascending: true });
+
+    if (error) throw mapSupabaseError(error, 'Failed to list roles');
+    return (data ?? []) as RoleRow[];
+  }
+
   // --- Departments ---
   async listDepartments(client: AppSupabaseClient, includeInactive = false): Promise<Department[]> {
     let query = client.from('departments').select('*').order('name', { ascending: true });

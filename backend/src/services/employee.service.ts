@@ -1,6 +1,6 @@
-import { HistoryChangeType } from '../config/constants';
+import { ROLES } from '../config/constants';
 import { AppSupabaseClient } from '../config/supabase';
-import { toCsv, validateEmploymentStatusChange } from '../helpers';
+import { sanitizeSearchTerm, toCsv, validateEmploymentStatusChange } from '../helpers';
 import {
   ChangeAssignmentInput,
   ChangeEmploymentStatusInput,
@@ -10,7 +10,7 @@ import {
   EmploymentHistoryEntry,
   UpdateEmployeeInput,
 } from '../models';
-import { AuthenticatedUser, EmployeeRow } from '../types';
+import { AuthenticatedUser, EmployeeRow, SupervisorSummary } from '../types';
 import { BadRequestError, mapSupabaseError, NotFoundError } from '../utils';
 
 const EMPLOYEE_SELECT =
@@ -37,10 +37,13 @@ export class EmployeeService {
     if (filter.employment_type_id) query = query.eq('employment_type_id', filter.employment_type_id);
     if (filter.supervisor_id) query = query.eq('supervisor_id', filter.supervisor_id);
     if (filter.search) {
-      const term = `%${filter.search}%`;
-      query = query.or(
-        `full_name.ilike.${term},email.ilike.${term},employee_no.ilike.${term}`
-      );
+      const cleaned = sanitizeSearchTerm(filter.search);
+      if (cleaned) {
+        const term = `%${cleaned}%`;
+        query = query.or(
+          `full_name.ilike.${term},email.ilike.${term},employee_no.ilike.${term}`
+        );
+      }
     }
 
     const { data, error, count } = await query;
@@ -92,7 +95,8 @@ export class EmployeeService {
 
   async getEmployeeById(
     client: AppSupabaseClient,
-    employeeId: string
+    employeeId: string,
+    actor?: AuthenticatedUser
   ): Promise<EmployeeWithRelations> {
     const { data, error } = await client
       .from('employees')
@@ -106,92 +110,89 @@ export class EmployeeService {
         : new NotFoundError('Employee not found');
     }
 
-    return data as EmployeeWithRelations;
+    const employee = data as EmployeeWithRelations;
+
+    // Employees cannot read their supervisor's full row due to RLS; enrich via safe get_my_supervisor() RPC
+    if (
+      actor?.employeeId === employee.id &&
+      employee.supervisor_id &&
+      !employee.supervisor
+    ) {
+      const supSummary = await this.getMySupervisor(client);
+      if (supSummary) {
+        employee.supervisor = {
+          id: supSummary.id,
+          employee_no: supSummary.employee_no,
+          full_name: supSummary.full_name,
+        };
+        employee.supervisor_summary = supSummary;
+      }
+    }
+
+    return employee;
   }
 
-  async createDirectHire(
+  async getMyProfile(
     client: AppSupabaseClient,
-    input: CreateDirectHireInput,
     actor: AuthenticatedUser
   ): Promise<EmployeeWithRelations> {
-    const hireYear = Number(input.hire_date.slice(0, 4));
-    const { data: employeeNo, error: seqErr } = await client.rpc('next_sequence_id', {
-      p_prefix: 'EMP',
-      p_year: hireYear,
+    if (!actor.employeeId) {
+      throw new NotFoundError('No employee profile is linked to your account');
+    }
+    return this.getEmployeeById(client, actor.employeeId, actor);
+  }
+
+  /**
+   * Calls the hardened `get_my_supervisor` RPC to safely retrieve non-PII supervisor details.
+   */
+  async getMySupervisor(client: AppSupabaseClient): Promise<SupervisorSummary | null> {
+    const { data, error } = await client.rpc('get_my_supervisor');
+    if (error) {
+      throw mapSupabaseError(error, 'Failed to fetch supervisor details');
+    }
+
+    const rows = (Array.isArray(data) ? data : data ? [data] : []) as SupervisorSummary[];
+    return rows[0] ?? null;
+  }
+
+  /**
+   * Calls the atomic PostgreSQL `create_direct_hire` RPC:
+   * validates HR Admin role & dept/position, generates EMP-YYYY-NNNNN, inserts employee,
+   * writes initial `Hire` employment_history, and grants default yearly leave credits.
+   */
+  async createDirectHire(
+    client: AppSupabaseClient,
+    input: CreateDirectHireInput
+  ): Promise<EmployeeWithRelations> {
+    const { data: created, error } = await client.rpc('create_direct_hire', {
+      p_first_name: input.first_name,
+      p_last_name: input.last_name,
+      p_email: input.email,
+      p_department_id: input.department_id,
+      p_position_id: input.position_id,
+      p_employment_type_id: input.employment_type_id,
+      p_hire_date: input.hire_date,
+      p_start_date: input.start_date,
+      p_phone: input.phone ?? null,
+      p_supervisor_id: input.supervisor_id ?? null,
+      p_birth_date: input.birth_date ?? null,
+      p_address: input.address ?? null,
+      p_civil_status: input.civil_status ?? null,
+      p_remarks: input.remarks ?? null,
     });
 
-    if (seqErr || !employeeNo) {
-      throw seqErr
-        ? mapSupabaseError(seqErr, 'Failed to generate employee ID')
-        : new BadRequestError('Failed to generate employee ID');
+    if (error || !created) {
+      throw error
+        ? mapSupabaseError(error, 'Failed to create direct hire employee')
+        : new BadRequestError('Failed to create direct hire employee');
     }
 
-    const { data: created, error: insertErr } = await client
-      .from('employees')
-      .insert({
-        employee_no: employeeNo,
-        first_name: input.first_name,
-        last_name: input.last_name,
-        email: input.email,
-        phone: input.phone ?? null,
-        department_id: input.department_id,
-        position_id: input.position_id,
-        employment_type_id: input.employment_type_id,
-        supervisor_id: input.supervisor_id ?? null,
-        hire_date: input.hire_date,
-        start_date: input.start_date,
-        status: 'Active',
-        birth_date: input.birth_date ?? null,
-        address: input.address ?? null,
-        civil_status: input.civil_status ?? null,
-      })
-      .select(EMPLOYEE_SELECT)
-      .single();
-
-    if (insertErr || !created) {
-      throw insertErr
-        ? mapSupabaseError(insertErr, 'Failed to create employee')
-        : new BadRequestError('Failed to create employee');
+    const row = created as EmployeeRow;
+    try {
+      return await this.getEmployeeById(client, row.id);
+    } catch {
+      return row as EmployeeWithRelations;
     }
-
-    // Record initial Hire event in employment_history
-    await client.from('employment_history').insert({
-      employee_id: created.id,
-      change_type: 'Hire',
-      from_value: null,
-      to_value: {
-        employee_no: created.employee_no,
-        department_id: created.department_id,
-        position_id: created.position_id,
-        employment_type_id: created.employment_type_id,
-        supervisor_id: created.supervisor_id,
-        status: 'Active',
-      },
-      reason: input.remarks || 'Direct hire',
-      effective_date: input.start_date,
-      changed_by: actor.id,
-    });
-
-    // Grant default yearly leave credits for active paid leave types
-    const { data: leaveTypes } = await client
-      .from('leave_types')
-      .select('id, code, default_credits')
-      .eq('is_active', true)
-      .gt('default_credits', 0);
-
-    for (const lt of leaveTypes ?? []) {
-      await client.rpc('adjust_leave_balance', {
-        p_employee_id: created.id,
-        p_leave_type_id: lt.id,
-        p_year: hireYear,
-        p_amount: lt.default_credits,
-        p_reason: `Initial yearly leave grant on direct hire (${lt.code})`,
-        p_txn_type: 'Grant',
-        p_actor_id: actor.id,
-      });
-    }
-
-    return created as EmployeeWithRelations;
   }
 
   async updateEmployee(
@@ -215,95 +216,47 @@ export class EmployeeService {
     return data as EmployeeWithRelations;
   }
 
+  /**
+   * Calls the atomic PostgreSQL `change_employee_assignment` RPC (enforced by guard trigger & RLS).
+   */
   async changeAssignment(
     client: AppSupabaseClient,
     employeeId: string,
-    input: ChangeAssignmentInput,
-    actor: AuthenticatedUser
+    input: ChangeAssignmentInput
   ): Promise<EmployeeWithRelations> {
-    const current = await this.getEmployeeById(client, employeeId);
-
-    const patch: Record<string, unknown> = {};
-    const fromValue: Record<string, unknown> = {};
-    const toValue: Record<string, unknown> = {};
-    const changedFields: string[] = [];
-
-    if (input.department_id !== undefined && input.department_id !== current.department_id) {
-      patch.department_id = input.department_id;
-      fromValue.department_id = current.department_id;
-      toValue.department_id = input.department_id;
-      changedFields.push('department');
-    }
-    if (input.position_id !== undefined && input.position_id !== current.position_id) {
-      patch.position_id = input.position_id;
-      fromValue.position_id = current.position_id;
-      toValue.position_id = input.position_id;
-      changedFields.push('position');
-    }
-    if (
-      input.employment_type_id !== undefined &&
-      input.employment_type_id !== current.employment_type_id
-    ) {
-      patch.employment_type_id = input.employment_type_id;
-      fromValue.employment_type_id = current.employment_type_id;
-      toValue.employment_type_id = input.employment_type_id;
-      changedFields.push('employment_type');
-    }
-    if (input.supervisor_id !== undefined && input.supervisor_id !== current.supervisor_id) {
-      if (input.supervisor_id === employeeId) {
-        throw new BadRequestError('An employee cannot be their own supervisor');
-      }
-      patch.supervisor_id = input.supervisor_id;
-      fromValue.supervisor_id = current.supervisor_id;
-      toValue.supervisor_id = input.supervisor_id;
-      changedFields.push('supervisor');
+    if (input.supervisor_id && input.supervisor_id === employeeId) {
+      throw new BadRequestError('An employee cannot be their own supervisor');
     }
 
-    if (changedFields.length === 0) {
-      throw new BadRequestError('No assignment changes detected');
-    }
+    const clearSupervisor = input.supervisor_id === null;
 
-    let changeType: HistoryChangeType = 'AssignmentChange';
-    if (changedFields.length === 1) {
-      const only = changedFields[0];
-      if (only === 'department') changeType = 'DepartmentTransfer';
-      else if (only === 'position') changeType = 'PositionChange';
-      else if (only === 'employment_type') changeType = 'EmploymentTypeChange';
-      else if (only === 'supervisor') changeType = 'SupervisorChange';
-    }
+    const { data, error } = await client.rpc('change_employee_assignment', {
+      p_employee_id: employeeId,
+      p_reason: input.reason,
+      p_effective_date: input.effective_date,
+      p_department_id: input.department_id ?? null,
+      p_position_id: input.position_id ?? null,
+      p_employment_type_id: input.employment_type_id ?? null,
+      p_supervisor_id: clearSupervisor ? null : (input.supervisor_id ?? null),
+      p_clear_supervisor: clearSupervisor,
+    });
 
-    const { data: updated, error: updateErr } = await client
-      .from('employees')
-      .update(patch)
-      .eq('id', employeeId)
-      .select(EMPLOYEE_SELECT)
-      .single();
-
-    if (updateErr || !updated) {
-      throw updateErr
-        ? mapSupabaseError(updateErr, 'Failed to update employee assignment')
+    if (error || !data) {
+      throw error
+        ? mapSupabaseError(error, 'Failed to update employee assignment')
         : new BadRequestError('Failed to update employee assignment');
     }
 
-    const { error: historyErr } = await client.from('employment_history').insert({
-      employee_id: employeeId,
-      change_type: changeType,
-      from_value: fromValue,
-      to_value: toValue,
-      reason: input.reason,
-      effective_date: input.effective_date,
-      changed_by: actor.id,
-    });
-
-    if (historyErr) {
-      throw mapSupabaseError(historyErr, 'Failed to log employment assignment history');
+    const row = data as EmployeeRow;
+    try {
+      return await this.getEmployeeById(client, row.id);
+    } catch {
+      return row as EmployeeWithRelations;
     }
-
-    return updated as EmployeeWithRelations;
   }
 
   /**
-   * Calls the atomic PostgreSQL `change_employment_status` RPC.
+   * Calls the atomic PostgreSQL `change_employment_status` RPC (caller resolved from auth.uid()).
    */
   async changeStatus(
     client: AppSupabaseClient,
@@ -330,7 +283,6 @@ export class EmployeeService {
       p_new_status: input.status,
       p_reason: input.reason,
       p_effective_date: input.effective_date,
-      p_actor_id: actor.id,
     });
 
     if (error || !data) {
@@ -344,8 +296,14 @@ export class EmployeeService {
 
   async getEmploymentHistory(
     client: AppSupabaseClient,
-    employeeId: string
+    employeeId: string,
+    actor?: AuthenticatedUser
   ): Promise<EmploymentHistoryEntry[]> {
+    // Ensure employee is accessible under RLS
+    if (actor && actor.role === ROLES.EMPLOYEE && actor.employeeId !== employeeId) {
+      throw new NotFoundError('Employee not found');
+    }
+
     const { data, error } = await client
       .from('employment_history')
       .select('*')

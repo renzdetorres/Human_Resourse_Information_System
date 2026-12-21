@@ -1,11 +1,12 @@
 import { EmploymentStatus } from '../config/constants';
-import { EmployeeRow, EmploymentHistoryRow } from '../types';
+import { EmployeeRow, EmploymentHistoryRow, SupervisorSummary } from '../types';
 
 export interface EmployeeWithRelations extends EmployeeRow {
   department?: { id: string; code: string; name: string };
   position?: { id: string; title: string };
   employment_type?: { id: string; name: string };
   supervisor?: { id: string; employee_no: string; full_name: string } | null;
+  supervisor_summary?: SupervisorSummary | null;
   applicant?: { id: string; applicant_no: string } | null;
 }
 

@@ -1,13 +1,22 @@
 import { Router } from 'express';
 import { ROLES } from '../config/constants';
 import { setupController } from '../controllers';
-import { authenticate, authorize, validateBody, validateParams } from '../middlewares';
+import {
+  authenticate,
+  authorize,
+  validateBody,
+  validateParams,
+  validateQuery,
+} from '../middlewares';
 import {
   createDepartmentSchema,
   createEmploymentTypeSchema,
   createHolidaySchema,
   createLeaveTypeSchema,
   createPositionSchema,
+  listHolidaysQuerySchema,
+  listPositionsQuerySchema,
+  listSetupQuerySchema,
   setupIdParamSchema,
   updateDepartmentSchema,
   updateEmploymentTypeSchema,
@@ -20,8 +29,11 @@ const router = Router();
 
 router.use(authenticate);
 
+// Roles (reference table)
+router.get('/roles', setupController.listRoles);
+
 // Departments (deactivate via PATCH { is_active: false }, never delete)
-router.get('/departments', setupController.listDepartments);
+router.get('/departments', validateQuery(listSetupQuerySchema), setupController.listDepartments);
 router.post(
   '/departments',
   authorize(ROLES.HR_ADMIN),
@@ -37,7 +49,7 @@ router.patch(
 );
 
 // Positions
-router.get('/positions', setupController.listPositions);
+router.get('/positions', validateQuery(listPositionsQuerySchema), setupController.listPositions);
 router.post(
   '/positions',
   authorize(ROLES.HR_ADMIN),
@@ -53,7 +65,11 @@ router.patch(
 );
 
 // Employment Types
-router.get('/employment-types', setupController.listEmploymentTypes);
+router.get(
+  '/employment-types',
+  validateQuery(listSetupQuerySchema),
+  setupController.listEmploymentTypes
+);
 router.post(
   '/employment-types',
   authorize(ROLES.HR_ADMIN),
@@ -72,7 +88,7 @@ router.patch(
 router.get('/employment-statuses', setupController.listEmploymentStatuses);
 
 // Leave Types
-router.get('/leave-types', setupController.listLeaveTypes);
+router.get('/leave-types', validateQuery(listSetupQuerySchema), setupController.listLeaveTypes);
 router.post(
   '/leave-types',
   authorize(ROLES.HR_ADMIN),
@@ -88,7 +104,7 @@ router.patch(
 );
 
 // Holidays
-router.get('/holidays', setupController.listHolidays);
+router.get('/holidays', validateQuery(listHolidaysQuerySchema), setupController.listHolidays);
 router.post(
   '/holidays',
   authorize(ROLES.HR_ADMIN),

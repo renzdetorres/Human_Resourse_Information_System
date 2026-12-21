@@ -1,9 +1,6 @@
 import { z } from 'zod';
 import { APPLICANT_STATUSES } from '../config/constants';
-
-const isoDate = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format');
+import { isoDateSchema } from './common.validator';
 
 export const applicantIdParamSchema = z.object({
   id: z.string().uuid('Invalid applicant ID'),
@@ -38,8 +35,8 @@ export const convertApplicantSchema = z
     position_id: z.string().uuid('Valid position_id is required'),
     employment_type_id: z.string().uuid('Valid employment_type_id is required'),
     supervisor_id: z.string().uuid('Invalid supervisor_id').nullable().optional(),
-    hire_date: isoDate,
-    start_date: isoDate,
+    hire_date: isoDateSchema,
+    start_date: isoDateSchema,
     clearance_confirmed: z.boolean().refine((v) => v === true, {
       message: 'Clearance confirmation is required before converting an applicant',
     }),

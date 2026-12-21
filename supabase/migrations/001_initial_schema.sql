@@ -48,12 +48,13 @@ CREATE TABLE IF NOT EXISTS public.departments (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+DROP TRIGGER IF EXISTS trg_departments_updated_at ON public.departments;
 CREATE TRIGGER trg_departments_updated_at
   BEFORE UPDATE ON public.departments
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
 -- ----------------------------------------------------------------------------
--- 4. positions (belongs to one department)
+-- 4. positions (a position belongs to one department)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.positions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -67,6 +68,7 @@ CREATE TABLE IF NOT EXISTS public.positions (
 
 CREATE INDEX IF NOT EXISTS idx_positions_department_id ON public.positions(department_id);
 
+DROP TRIGGER IF EXISTS trg_positions_updated_at ON public.positions;
 CREATE TRIGGER trg_positions_updated_at
   BEFORE UPDATE ON public.positions
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -82,6 +84,7 @@ CREATE TABLE IF NOT EXISTS public.employment_types (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+DROP TRIGGER IF EXISTS trg_employment_types_updated_at ON public.employment_types;
 CREATE TRIGGER trg_employment_types_updated_at
   BEFORE UPDATE ON public.employment_types
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -100,6 +103,7 @@ CREATE TABLE IF NOT EXISTS public.leave_types (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+DROP TRIGGER IF EXISTS trg_leave_types_updated_at ON public.leave_types;
 CREATE TRIGGER trg_leave_types_updated_at
   BEFORE UPDATE ON public.leave_types
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -118,6 +122,7 @@ CREATE TABLE IF NOT EXISTS public.holidays (
 
 CREATE INDEX IF NOT EXISTS idx_holidays_date ON public.holidays(holiday_date);
 
+DROP TRIGGER IF EXISTS trg_holidays_updated_at ON public.holidays;
 CREATE TRIGGER trg_holidays_updated_at
   BEFORE UPDATE ON public.holidays
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -157,6 +162,7 @@ CREATE INDEX IF NOT EXISTS idx_applicants_status ON public.applicants(status);
 CREATE INDEX IF NOT EXISTS idx_applicants_position ON public.applicants(position_applied_id);
 CREATE INDEX IF NOT EXISTS idx_applicants_email ON public.applicants(LOWER(email));
 
+DROP TRIGGER IF EXISTS trg_applicants_updated_at ON public.applicants;
 CREATE TRIGGER trg_applicants_updated_at
   BEFORE UPDATE ON public.applicants
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -194,6 +200,7 @@ CREATE INDEX IF NOT EXISTS idx_employees_position ON public.employees(position_i
 CREATE INDEX IF NOT EXISTS idx_employees_supervisor ON public.employees(supervisor_id);
 CREATE INDEX IF NOT EXISTS idx_employees_status ON public.employees(status);
 
+DROP TRIGGER IF EXISTS trg_employees_updated_at ON public.employees;
 CREATE TRIGGER trg_employees_updated_at
   BEFORE UPDATE ON public.employees
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -215,11 +222,12 @@ CREATE TABLE IF NOT EXISTS public.users (
 CREATE INDEX IF NOT EXISTS idx_users_role_id ON public.users(role_id);
 CREATE INDEX IF NOT EXISTS idx_users_employee_id ON public.users(employee_id);
 
+DROP TRIGGER IF EXISTS trg_users_updated_at ON public.users;
 CREATE TRIGGER trg_users_updated_at
   BEFORE UPDATE ON public.users
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
--- Add deferred FK from applicants.created_by -> users.id
+-- Deferred FK from applicants.created_by -> users.id
 ALTER TABLE public.applicants
   DROP CONSTRAINT IF EXISTS fk_applicants_created_by;
 ALTER TABLE public.applicants
@@ -265,7 +273,8 @@ CREATE TABLE IF NOT EXISTS public.employment_history (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_employment_history_employee ON public.employment_history(employee_id, effective_date DESC);
+CREATE INDEX IF NOT EXISTS idx_employment_history_employee
+  ON public.employment_history(employee_id, effective_date DESC);
 
 -- ----------------------------------------------------------------------------
 -- 14. leave_balances (remaining = entitled + adjusted - used, never below 0)
@@ -287,6 +296,7 @@ CREATE TABLE IF NOT EXISTS public.leave_balances (
 
 CREATE INDEX IF NOT EXISTS idx_leave_balances_emp_year ON public.leave_balances(employee_id, year);
 
+DROP TRIGGER IF EXISTS trg_leave_balances_updated_at ON public.leave_balances;
 CREATE TRIGGER trg_leave_balances_updated_at
   BEFORE UPDATE ON public.leave_balances
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -313,14 +323,17 @@ CREATE TABLE IF NOT EXISTS public.leave_requests (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT chk_leave_dates CHECK (end_date >= start_date),
+  CONSTRAINT chk_leave_same_year CHECK (EXTRACT(YEAR FROM start_date) = EXTRACT(YEAR FROM end_date)),
   CONSTRAINT chk_leave_half_day_single_date CHECK (NOT is_half_day OR start_date = end_date),
   CONSTRAINT chk_leave_days_split CHECK (days = paid_days + unpaid_days)
 );
 
-CREATE INDEX IF NOT EXISTS idx_leave_requests_employee ON public.leave_requests(employee_id, start_date DESC);
+CREATE INDEX IF NOT EXISTS idx_leave_requests_employee
+  ON public.leave_requests(employee_id, start_date DESC);
 CREATE INDEX IF NOT EXISTS idx_leave_requests_status ON public.leave_requests(status);
 CREATE INDEX IF NOT EXISTS idx_leave_requests_dates ON public.leave_requests(start_date, end_date);
 
+DROP TRIGGER IF EXISTS trg_leave_requests_updated_at ON public.leave_requests;
 CREATE TRIGGER trg_leave_requests_updated_at
   BEFORE UPDATE ON public.leave_requests
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -355,7 +368,8 @@ CREATE TABLE IF NOT EXISTS public.leave_transactions (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_leave_transactions_emp_year ON public.leave_transactions(employee_id, year, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_leave_transactions_emp_year
+  ON public.leave_transactions(employee_id, year, created_at DESC);
 
 -- ----------------------------------------------------------------------------
 -- 18. audit_logs (immutable; filled by triggers)
@@ -372,5 +386,5 @@ CREATE TABLE IF NOT EXISTS public.audit_logs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_audit_logs_at ON public.audit_logs(at DESC);
-CREATE INDEX IF NOT EXISTS idx_audit_logs_table ON public.audit_logs(table_name);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_table_record ON public.audit_logs(table_name, record_id, at DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_actor ON public.audit_logs(actor_id);

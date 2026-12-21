@@ -64,8 +64,20 @@ export class AuthService {
     return this.getProfileById(user.id);
   }
 
-  async changePassword(userId: string, newPassword: string): Promise<void> {
-    const { error } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+  async changePassword(
+    user: AuthenticatedUser,
+    currentPassword: string,
+    newPassword: string
+  ): Promise<void> {
+    const { error: verifyErr } = await supabaseAnon.auth.signInWithPassword({
+      email: user.email,
+      password: currentPassword,
+    });
+    if (verifyErr) {
+      throw new UnauthorizedError('Current password is incorrect');
+    }
+
+    const { error } = await supabaseAdmin.auth.admin.updateUserById(user.id, {
       password: newPassword,
     });
     if (error) {

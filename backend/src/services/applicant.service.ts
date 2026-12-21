@@ -1,5 +1,9 @@
 import { AppSupabaseClient } from '../config/supabase';
-import { canTransitionApplicantStatus, validateApplicantConversion } from '../helpers';
+import {
+  canTransitionApplicantStatus,
+  sanitizeSearchTerm,
+  validateApplicantConversion,
+} from '../helpers';
 import {
   ApplicantFilter,
   ApplicantWithRelations,
@@ -7,7 +11,7 @@ import {
   CreateApplicantInput,
   UpdateApplicantInput,
 } from '../models';
-import { AuthenticatedUser, EmployeeRow } from '../types';
+import { ApplicantHistoryItem, AuthenticatedUser, EmployeeRow } from '../types';
 import { BadRequestError, ConflictError, mapSupabaseError, NotFoundError } from '../utils';
 
 export class ApplicantService {
@@ -36,10 +40,13 @@ export class ApplicantService {
       query = query.eq('position_applied_id', filter.position_applied_id);
     }
     if (filter.search) {
-      const term = `%${filter.search}%`;
-      query = query.or(
-        `full_name.ilike.${term},email.ilike.${term},applicant_no.ilike.${term}`
-      );
+      const cleaned = sanitizeSearchTerm(filter.search);
+      if (cleaned) {
+        const term = `%${cleaned}%`;
+        query = query.or(
+          `full_name.ilike.${term},email.ilike.${term},applicant_no.ilike.${term}`
+        );
+      }
     }
 
     const { data, error, count } = await query;
@@ -145,7 +152,7 @@ export class ApplicantService {
   }
 
   /**
-   * Executes the atomic PostgreSQL `convert_applicant` RPC:
+   * Executes the atomic PostgreSQL `convert_applicant` RPC (caller resolved from auth.uid()):
    * creates employee (`EMP-YYYY-NNNNN`), records conversion, updates applicant status to Converted,
    * writes employment history, and grants initial yearly leave credits.
    */
@@ -181,7 +188,6 @@ export class ApplicantService {
       p_supervisor_id: input.supervisor_id ?? null,
       p_clearance_confirmed: input.clearance_confirmed,
       p_remarks: input.remarks ?? null,
-      p_actor_id: actor.id,
     });
 
     if (error || !data) {
@@ -191,6 +197,27 @@ export class ApplicantService {
     }
 
     return data as EmployeeRow;
+  }
+
+  /**
+   * Calls the hardened `get_applicant_history` RPC (HR Admin only).
+   */
+  async getApplicantHistory(
+    client: AppSupabaseClient,
+    applicantId: string
+  ): Promise<ApplicantHistoryItem[]> {
+    // Ensure applicant exists before querying audit history
+    await this.getApplicantById(client, applicantId);
+
+    const { data, error } = await client.rpc('get_applicant_history', {
+      p_applicant_id: applicantId,
+    });
+
+    if (error) {
+      throw mapSupabaseError(error, 'Failed to fetch applicant history');
+    }
+
+    return (data ?? []) as ApplicantHistoryItem[];
   }
 }
 
